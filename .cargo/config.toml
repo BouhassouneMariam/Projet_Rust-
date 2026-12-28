@@ -1,2 +1,2 @@
 [alias]
-reproduire = ["run", "--release", "--quiet", "--locked", "-p", "vm", "--example", "reproduire", "--"]
+reproduire = "run --release --quiet --locked -p vm --example reproduire --"

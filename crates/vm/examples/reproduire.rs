@@ -27,8 +27,52 @@ fn verifier() -> Result<(), String> {
     lancer("Tests du projet", &["test", "--workspace", "--locked"])
 }
 
+fn demonstrations() -> Result<(), String> {
+    println!("\nDémonstrations avec un plateau simulé.");
+    for (titre, exemple) in [
+        ("Moteur de la VM", "moteur"),
+        ("Quatre agents PBC", "agents"),
+    ] {
+        lancer(
+            titre,
+            &[
+                "run",
+                "--release",
+                "--quiet",
+                "--locked",
+                "-p",
+                "vm",
+                "--example",
+                exemple,
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+fn reproduire() -> Result<(), String> {
+    let arguments: Vec<_> = std::env::args().skip(1).collect();
+    match arguments.as_slice() {
+        [] => {
+            verifier()?;
+            demonstrations()?;
+        }
+        [mode] if mode == "tests" => verifier()?,
+        [mode] if mode == "demo" => demonstrations()?,
+        [mode] if mode == "--help" || mode == "-h" => {
+            println!("cargo reproduire        Compilation, tests et démonstrations");
+            println!("cargo reproduire tests  Compilation et tests du projet");
+            println!("cargo reproduire demo   Moteur et agents sur plateau simulé");
+            return Ok(());
+        }
+        _ => return Err("Usage : cargo reproduire [tests|demo]".into()),
+    }
+    println!("\nToutes les étapes demandées ont réussi.");
+    Ok(())
+}
+
 fn main() -> ExitCode {
-    match verifier() {
+    match reproduire() {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("{message}");
