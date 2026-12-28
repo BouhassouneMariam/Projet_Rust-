@@ -49,3 +49,33 @@ pub enum Instruction {
     Gas,
     Trace,
 }
+
+impl Instruction {
+    pub fn taille(self) -> usize {
+        use Instruction::*;
+
+        match self {
+            Const(_) | PushI16(_) | Jmp(_) | Jz(_) | Jnz(_) | Call(_) => 3,
+            Load(_) | Store(_) | Sense(_) | Act(_) => 2,
+            _ => 1,
+        }
+    }
+
+    pub fn cout_gaz(self) -> u16 {
+        use Instruction::*;
+
+        match self {
+            Halt => 0,
+            Const(_) | PushI16(_) | Drop | Dup | Swap | Over | Rot | JumpDest | Trace => 1,
+            ConstX | Add | Sub | Mul | Neg | Eq | Lt | Gt | Not | And | Or | BNot | Jmp(_)
+            | Jz(_) | Jnz(_) | Gas => 2,
+            Shl | Load(_) | JmpX => 3,
+            Xor | LoadX | Store(_) | Return => 4,
+            StoreX | Rand => 5,
+            Shr | Sar | Call(_) => 6,
+            Div | Mod | CallX => 7,
+            Sense(_) => 8,
+            Act(_) => 12,
+        }
+    }
+}

@@ -42,3 +42,27 @@ fn signale_un_operande_incomplet_a_la_fin_du_code() {
     assert_eq!(decoder(&[0x00, 0x02, 0xFF], 1), Err(Faute::Truncated));
     assert_eq!(decoder(&[0x00, 0x32], 1), Err(Faute::Truncated));
 }
+
+#[test]
+fn parcourt_le_programme_addition_et_calcule_son_cout() {
+    let code = [0x02, 0, 2, 0x02, 0, 3, 0x10, 0x33, 0, 0x00];
+    let instructions = [
+        Instruction::PushI16(2),
+        Instruction::PushI16(3),
+        Instruction::Add,
+        Instruction::Store(0),
+        Instruction::Halt,
+    ];
+    let mut pc = 0;
+    let mut gaz = 0;
+
+    for attendue in instructions {
+        let instruction = decoder(&code, pc).unwrap();
+        assert_eq!(instruction, attendue);
+        pc += instruction.taille();
+        gaz += instruction.cout_gaz();
+    }
+
+    assert_eq!(pc, code.len());
+    assert_eq!(gaz, 8);
+}
