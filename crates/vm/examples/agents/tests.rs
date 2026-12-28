@@ -1,13 +1,17 @@
 use super::*;
-use aide_tests::HALT_PBC;
-use contrats::Bilan;
+use aide_tests::{Appel, HALT_PBC};
+use contrats::{Action, Bilan};
 
-fn simuler(nom: &str, quantite: i64) -> (Bilan, EnvironnementSimule) {
+fn charger(nom: &str) -> Programme {
     let (_, code) = programmes::agents()
         .into_iter()
         .find(|(n, _)| *n == nom)
         .unwrap();
-    let programme = lire_agent(nom, &code).unwrap();
+    lire_agent(nom, &code).unwrap()
+}
+
+fn simuler(nom: &str, quantite: i64) -> (Bilan, EnvironnementSimule) {
+    let programme = charger(nom);
     let mut env = EnvironnementSimule {
         lecture: Lecture::Valeur(quantite),
         tirage: 0,
@@ -30,4 +34,35 @@ fn idler_termine_sans_action_ni_gaz() {
     assert!(env.appels.is_empty());
     assert!(bilan.trace.is_empty());
     assert_eq!(bilan.mem, [0; 256]);
+}
+
+#[test]
+fn walker_garde_sa_direction_et_tourne_apres_un_refus() {
+    let programme = charger("walker");
+    let mut memoire = [0; 256];
+    memoire[7] = 123;
+    let budget = Budget::new(32).unwrap();
+    for (direction, succes, suivante) in [
+        (0, true, 0),
+        (0, false, 1),
+        (1, true, 1),
+        (1, false, 2),
+        (2, false, 3),
+        (3, false, 0),
+    ] {
+        let mut env = EnvironnementSimule {
+            lecture: Lecture::Valeur(0),
+            tirage: 0,
+            action_acceptee: succes,
+            appels: vec![],
+        };
+        let bilan = Vm.executer(&programme, memoire, budget, &mut env).unwrap();
+        assert_eq!(bilan.fault, None);
+        assert_eq!(env.appels, [Appel::Act(Action::Move, direction)]);
+        assert_eq!(bilan.trace, [i64::from(succes)]);
+        assert_eq!(bilan.gas_used, 32);
+        memoire[0] = suivante;
+        assert_eq!(bilan.mem, memoire);
+        memoire = bilan.mem;
+    }
 }
