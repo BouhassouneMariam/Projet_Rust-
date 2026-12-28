@@ -30,11 +30,11 @@ Depuis la racine, créer une branche pour la tâche choisie. Les noms ci-dessous
 | Thea | `git switch -c thea/chargeur` | `cargo test -p pbc -p arena` |
 | Celhaya | `git switch -c celhaya/trames` | `cargo test -p reseau` |
 
-Les huit tests de départ vérifient les échanges avec des simulations. On attend deux tests pour Mariam, quatre pour Thea et deux pour Celhaya. Cargo affiche aussi des lignes avec zéro test pour les cibles sans tests unitaires.
+Les huit tests de démarrage vérifient les échanges avec des simulations. Les tests du décodeur s’exécutent directement sur des octets de code. Cargo affiche aussi des lignes avec zéro test pour les cibles sans tests unitaires.
 
 ### Mariam
 
-Commencer dans [vm](crates/vm/src/lib.rs) par le décodage de HALT, d’un octet inconnu et d’un opérande incomplet. Pour exercer le moteur sans chargeur, construire directement un `Programme` avec des constantes et du code. Pour les capteurs, utiliser [l’exemple d’environnement simulé](crates/vm/tests/demarrage.rs).
+Le [décodeur de la VM](crates/vm/README.md) lit les 43 instructions PBC. Lancer `cargo run -p vm --example decodage` pour suivre une addition octet par octet. La pile, la facturation du gaz et l’exécution restent à développer. Pour les capteurs, utiliser [l’exemple d’environnement simulé](crates/vm/tests/demarrage.rs).
 
 ### Thea
 
