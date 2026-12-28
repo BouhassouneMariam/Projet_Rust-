@@ -72,3 +72,28 @@ Dans [cet exemple](examples/pile.rs), le décodeur lit chaque instruction puis l
 À l’adresse 15, HALT termine la démonstration. La boucle est limitée aux opérations de pile. Le futur moteur devra notamment vérifier et prélever le gaz avant de les appliquer.
 
 Quand il manque une valeur, la pile renvoie `StackUnderflow`. Un ajout au-delà de 64 valeurs renvoie `StackOverflow`. Une constante absente renvoie `BadConst`. Ces cas sont couverts par les [tests de pile](tests/pile.rs).
+
+## Retrouver une valeur au tour suivant
+
+```sh
+cargo run -p vm --example memoire
+cargo test -p vm --test memoire
+```
+
+La [mémoire](src/memoire.rs) contient 256 entiers signés de 64 bits. Chaque case possède une adresse de 0 à 255. Pour lire ou écrire une case, le programme peut donner son adresse dans l’instruction ou la placer sur la pile.
+
+| Instruction | Pile avant | Pile après | Effet |
+| --- | --- | --- | --- |
+| STORE 7 | [42] | [] | Écrit 42 dans la case 7. |
+| LOAD 7 | [] | [42] | Copie la valeur de la case 7 sur la pile. |
+| STOREX | [42, 7] | [] | Retire l’adresse 7 puis la valeur 42 et écrit 42 dans la case 7. |
+| LOADX | [7] | [42] | Remplace l’adresse 7 par la valeur de cette case. |
+
+Dans [la démonstration](examples/memoire.rs), deux séquences de code illustrent deux tours. Chaque séquence démarre avec une pile vide. On transmet le même tableau aux deux appels.
+
+1. Au premier tour, STOREX écrit 42 dans la case 7. LOAD 7 copie cette valeur sur la pile.
+2. Au deuxième tour, la pile est vide mais la case 7 contient toujours 42. LOADX retrouve cette valeur et STORE 0 la copie dans la case 0.
+
+Les adresses directes tiennent déjà sur un octet. Pour les adresses prises sur la pile, `u8::try_from` refuse les valeurs négatives ou supérieures à 255 avec `OutOfBounds`. Les [tests](tests/memoire.rs) vérifient aussi les piles vides ou pleines.
+
+Cette démonstration utilise le décodeur et les quatre opérations de mémoire. En match, l’arène fournira à chaque agent sa mémoire validée. À distance, le client fournira les 256 valeurs à chaque EXEC. La boucle complète avec gestion du gaz reste à intégrer.
