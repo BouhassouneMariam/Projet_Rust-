@@ -2,7 +2,7 @@
 
 Projet Rust de Mariam, Thea et Celhaya. L’objectif est de faire exécuter des agents PBC à distance et de rejouer un match local entre deux agents.
 
-La base de travail est sur `dev`. Les interfaces et les tests de démarrage sont prêts. La VM, le chargeur complet, l’arène et le serveur restent à développer. Les commandes `exec` et `match` ne sont pas encore disponibles.
+La base commune est sur `dev`. Sur cette branche, la VM exécute les 43 instructions PBC à partir d’un `Programme` déjà chargé. Les commandes `exec` et `match` restent à intégrer avec le chargeur, l’arène et le serveur.
 
 ## Récupérer la base
 
@@ -34,7 +34,7 @@ Les huit tests de démarrage vérifient les échanges avec des simulations. Les 
 
 ### Mariam
 
-Le [guide de la VM](crates/vm/README.md) présente quatre exemples à lancer avec `cargo run -p vm --example <nom>`.
+Le [guide de la VM](crates/vm/README.md) présente cinq exemples à lancer avec `cargo run -p vm --example <nom>`.
 
 | Exemple | Ce qu’on peut observer |
 | --- | --- |
@@ -42,8 +42,9 @@ Le [guide de la VM](crates/vm/README.md) présente quatre exemples à lancer ave
 | `pile` | Évolution des valeurs au sommet de la pile |
 | `memoire` | Conservation d’une valeur entre deux tours |
 | `operations` | Addition de 2 et 3 puis écriture de 5 en mémoire |
+| `moteur` | Deux budgets pour l’addition puis un agent qui ramasse une ressource si la case en contient |
 
-Le moteur complet et le contrôle du budget de gaz restent à développer. Pour les capteurs, utiliser [l’exemple d’environnement simulé](crates/vm/tests/demarrage.rs).
+Pour tester le moteur, lancer `cargo test -p vm --test moteur --test rappels`. L’[exemple complet](crates/vm/examples/moteur.rs) utilise `vm::Vm` avec le trait `contrats::Moteur`. Les [tests de rappels](crates/vm/tests/rappels.rs) montrent comment remplacer l’environnement pour simuler un plateau ou une coupure réseau.
 
 ### Thea
 
@@ -76,7 +77,7 @@ En cas de faute, la VM renvoie la mémoire telle quelle. L’arène restaure l�
 - `Tenter(action, argument)` effectue une tentative, même si le plateau la refuse.
 - `Rappels` interroge le capteur 4, demande un tirage puis tente un déplacement vers l’est.
 
-La suite de tests finale devra couvrir le gaz, les instructions et les 16 fautes, dont `BadHeader` au chargement.
+Les tests du moteur couvrent les 15 fautes d’exécution. La seizième, `BadHeader`, relève du chargeur.
 
 ## Avant de réunir les branches
 

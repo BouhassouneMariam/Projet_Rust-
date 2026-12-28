@@ -24,7 +24,7 @@ Le [programme d’exemple](examples/decodage.rs) contient les dix octets de code
 4. `i16::from_be_bytes` lit l’octet de poids fort en premier. La valeur obtenue vaut 2. La fonction renvoie `Ok(Instruction::PushI16(2))`.
 5. Dans [instruction.rs](src/instruction.rs), `taille()` vaut 3 et `cout_gaz()` vaut 1. L’exemple avance à l’adresse 3 et poursuit la lecture.
 
-La lecture des cinq instructions donne un coût total de 8. L’exemple parcourt le code dans l’ordre. Le futur moteur devra appliquer les sauts, vérifier le budget avant chaque opération, manipuler la pile et écrire 5 dans la cellule 0.
+La lecture des cinq instructions donne un coût total de 8. L’exemple parcourt le code dans l’ordre. Pour appliquer les instructions et vérifier le budget, voir [le moteur](#exécuter-un-tour-complet).
 
 ## Comprendre les erreurs
 
@@ -69,7 +69,7 @@ Dans [cet exemple](examples/pile.rs), le décodeur lit chaque instruction puis l
 | 13 | CONSTX | [-2, 7, 42] | Remplace l’indice 0 par la constante 42. |
 | 14 | DUP | [-2, 7, 42, 42] | Copie le sommet. |
 
-À l’adresse 15, HALT termine la démonstration. La boucle est limitée aux opérations de pile. Le futur moteur devra notamment vérifier et prélever le gaz avant de les appliquer.
+À l’adresse 15, HALT termine la démonstration. La boucle de cet exemple est limitée aux opérations de pile.
 
 Quand il manque une valeur, la pile renvoie `StackUnderflow`. Un ajout au-delà de 64 valeurs renvoie `StackOverflow`. Une constante absente renvoie `BadConst`. Ces cas sont couverts par les [tests de pile](tests/pile.rs).
 
@@ -96,7 +96,7 @@ Dans [la démonstration](examples/memoire.rs), deux séquences de code illustren
 
 Les adresses directes tiennent déjà sur un octet. Pour les adresses prises sur la pile, `u8::try_from` refuse les valeurs négatives ou supérieures à 255 avec `OutOfBounds`. Les [tests](tests/memoire.rs) vérifient aussi les piles vides ou pleines.
 
-Cette démonstration utilise le décodeur et les quatre opérations de mémoire. En match, l’arène fournira à chaque agent sa mémoire validée. À distance, le client fournira les 256 valeurs à chaque EXEC. La boucle complète avec gestion du gaz reste à intégrer.
+Cette démonstration utilise le décodeur et les quatre opérations de mémoire. En match, l’arène fournira à chaque agent sa mémoire validée. À distance, le client fournira les 256 valeurs à chaque EXEC.
 
 ## Exécuter une addition et ranger le résultat
 
@@ -115,7 +115,7 @@ cargo test -p vm --test operations
 | STORE 0 | [5] | [] | 5 | 8 |
 | HALT | [] | [] | 5 | 8 |
 
-Le petit programme additionne les coûts pour les afficher. La vérification du budget avant chaque instruction sera intégrée au moteur.
+Le petit programme additionne les coûts pour les afficher. L’exemple suivant exécute le même calcul avec deux budgets différents.
 
 ### Comment les 17 opérations utilisent la pile
 
@@ -131,3 +131,55 @@ Dans [operations.rs](src/operations.rs), `pile.binaire(|a, b| Ok(a.wrapping_add(
 | Décalages | SHL, SHR, SAR | SHR complète par des zéros. SAR propage le signe. |
 
 Un décalage hors de 0 à 63 donne 0 pour SHL et SHR. Pour SAR, il donne -1 si la valeur est négative et 0 sinon. Les [tests](tests/operations.rs) reprennent les cas de l’[annexe B.6](https://github.com/haveneer-training/palestre/blob/master/SPEC-PBC-v1.md#b6).
+
+## Exécuter un tour complet
+
+```sh
+cargo run -p vm --example moteur
+cargo test -p vm --test moteur --test rappels
+```
+
+Dans [l’exemple](examples/moteur.rs), un seul appel à `vm.executer(&programme, memoire, budget, &mut environnement)` suffit pour exécuter un tour. Le type `Vm` est fourni par la bibliothèque `vm`. Pour utiliser sa méthode `executer`, importer le trait `contrats::Moteur`.
+
+### Suivre la boucle
+
+1. Dans [moteur.rs](src/moteur.rs), `executer` crée un tour avec la mémoire donnée, deux piles vides et un compteur `pc` à 0. Le moteur réserve la trace avant la boucle. Chaque TRACE consomme au moins une unité de gaz, donc le budget borne le nombre de valeurs à conserver.
+2. `lire` décode l’instruction à l’adresse `pc`. Une instruction inconnue ou incomplète termine le tour sans coût supplémentaire.
+3. `checked_sub` vérifie que le gaz restant suffit. En cas de succès, la VM retire le coût et calcule l’adresse suivante. Sinon, le solde reste intact et le tour finit avec `OutOfGas`.
+4. Dans `derouler`, le `match` exécute l’instruction. Les calculs utilisent la pile. Un saut pris remplace l’adresse suivante. Une faute à ce stade conserve le coût prélevé.
+5. HALT termine le tour normalement. Le bilan contient la mémoire, le gaz dépensé, la faute éventuelle, la tentative d’action et la trace. Si l’environnement perd la connexion, la méthode renvoie directement l’erreur de transport.
+
+### Pourquoi 7 unités de gaz ne suffisent pas
+
+Les deux PUSHI16 et ADD coûtent ensemble 4. STORE 0 en demande encore 4.
+
+| Budget | Gaz disponible avant STORE | Case 0 finale | Gaz dépensé | Fin du tour |
+| ---: | ---: | ---: | ---: | --- |
+| 8 | 4 | 5 | 8 | HALT coûte 0 et peut encore s’exécuter |
+| 7 | 3 | 0 | 4 | OutOfGas avant l’écriture |
+
+### Suivre la décision d’un agent
+
+La seconde partie de l’exemple change la réponse du capteur 4, qui indique la quantité de ressources sur la case. Le plateau simulé accepte le ramassage.
+
+| pc | Instruction | Effet |
+| ---: | --- | --- |
+| 0 | SENSE 4 | Demande la quantité et l’empile. |
+| 2 | DUP | Duplique la quantité pour la conserver après TRACE. |
+| 3 | TRACE | Enregistre puis retire la copie. |
+| 4 | JZ +6 | Retire la quantité. Si elle vaut 0, saute à l’adresse 7 + 6 = 13. |
+| 7 | PUSHI16 0 | Prépare l’argument de TAKE. |
+| 10 | ACT 1 | Demande un ramassage et empile 1 en cas de réussite ou 0 en cas de refus. |
+| 12 | TRACE | Enregistre l’issue du ramassage. |
+| 13 | JUMPDEST | Marque la destination du saut. |
+| 14 | HALT | Termine le tour. |
+
+Avec 3 ressources, l’agent demande un ramassage. La trace vaut `[3, 1]` et il dépense 27 unités de gaz. Avec 0 ressource, il saute trois instructions. La trace vaut `[0]` et le coût tombe à 13.
+
+Les [sauts](src/sauts.rs) vérifient que l’octet cible vaut 0x43. CALL et CALLX conservent aussi l’adresse de reprise dans la [pile d’appels](src/appels.rs) de 16 places. RETURN reprend cette adresse sans exiger de marqueur.
+
+### Brancher l’arène ou le réseau
+
+Le moteur reçoit un `Programme` déjà chargé et appelle les méthodes du trait `Environnement`. Le plateau ou le client fournit les valeurs de SENSE et RAND et décide de l’issue de ACT. Une tentative refusée compte pour le tour. Un second ACT produit `AlreadyActed` sans renvoyer de demande.
+
+La VM restitue les écritures effectuées avant une faute. En match, l’arène peut revenir à la mémoire sauvegardée au début du tour. À distance, le serveur transmet le bilan tel quel. Les [tests du moteur](tests/moteur.rs) et les [tests de rappels](tests/rappels.rs) exercent ces règles sans serveur.
