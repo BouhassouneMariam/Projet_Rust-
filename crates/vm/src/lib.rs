@@ -2,6 +2,7 @@
 
 mod decodeur;
 mod instruction;
+pub mod memoire;
 mod pile;
 
 pub use decodeur::decoder;
