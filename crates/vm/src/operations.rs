@@ -34,3 +34,19 @@ pub fn modulo(pile: &mut Pile) -> Result<(), Faute> {
 pub fn neg(pile: &mut Pile) -> Result<(), Faute> {
     pile.unaire(i64::wrapping_neg)
 }
+
+pub fn eq(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, b| Ok(i64::from(a == b)))
+}
+
+pub fn lt(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, b| Ok(i64::from(a < b)))
+}
+
+pub fn gt(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, b| Ok(i64::from(a > b)))
+}
+
+pub fn not(pile: &mut Pile) -> Result<(), Faute> {
+    pile.unaire(|a| i64::from(a == 0))
+}

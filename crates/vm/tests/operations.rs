@@ -50,3 +50,21 @@ fn division_et_modulo_par_zero_laissent_la_pile_intacte() {
         assert_eq!(pile.valeurs(), &[0, 0]);
     }
 }
+
+#[test]
+fn les_comparaisons_signees_renvoient_zero_ou_un() {
+    verifier(eq, &[-7, -7], &[1]);
+    verifier(eq, &[7, -7], &[0]);
+    verifier(lt, &[i64::MIN, i64::MAX], &[1]);
+    verifier(lt, &[0, 0], &[0]);
+    verifier(gt, &[0, -1], &[1]);
+    verifier(gt, &[2, 2], &[0]);
+    verifier(gt, &[-1, 0], &[0]);
+}
+
+#[test]
+fn not_vaut_un_uniquement_pour_zero() {
+    verifier(not, &[0], &[1]);
+    verifier(not, &[5], &[0]);
+    verifier(not, &[-1], &[0]);
+}
