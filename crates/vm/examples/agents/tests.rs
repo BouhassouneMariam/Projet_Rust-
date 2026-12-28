@@ -66,3 +66,20 @@ fn walker_garde_sa_direction_et_tourne_apres_un_refus() {
         memoire = bilan.mem;
     }
 }
+
+#[test]
+fn collector_attend_sur_une_case_vide() {
+    let (bilan, env) = simuler("collector", 0);
+    assert_eq!(env.appels, [Appel::Sense(4)]);
+    assert_eq!(bilan.act, None);
+    assert_eq!(bilan.trace, [0]);
+    assert_eq!(bilan.gas_used, 13);
+}
+
+#[test]
+fn collector_demande_un_seul_ramassage_meme_au_dela_de_cinq_ressources() {
+    let (bilan, env) = simuler("collector", 8);
+    assert_eq!(env.appels, [Appel::Sense(4), Appel::Act(Action::Take, 0)]);
+    assert_eq!(bilan.trace, [8, 1]);
+    assert_eq!(bilan.gas_used, 27);
+}
