@@ -115,3 +115,28 @@ fn le_gaz_borne_une_boucle_qui_revient_en_arriere() {
     assert_eq!(bilan.gas_used, u16::MAX);
     assert_eq!(executer(&[0x40, 0xff, 0xfc], 2).fault, Some(Faute::BadJump));
 }
+
+#[test]
+fn deux_appels_imbriques_reprennent_a_la_suite_de_chaque_appel() {
+    let code = [
+        0x50, 0, 2, 0xf0, 0x00, 0x43, 0x02, 0, 12, 0x52, 0x15, 0x51, 0x43, 0x02, 0, 7, 0x51,
+    ];
+    let bilan = executer(&code, 28);
+    assert_eq!(bilan.fault, None);
+    assert_eq!(bilan.trace, [-7]);
+    assert_eq!(bilan.gas_used, 28);
+}
+
+#[test]
+fn la_pile_des_appels_est_limitee_a_seize_adresses() {
+    let bilan = executer(&[0x43, 0x50, 0xff, 0xfc], 120);
+    assert_eq!(bilan.fault, Some(Faute::CallStackOverflow));
+    assert_eq!(bilan.gas_used, 17 * 7);
+}
+
+#[test]
+fn un_retour_sans_appel_et_un_appel_sans_cible_ont_des_fautes_distinctes() {
+    assert_eq!(executer(&[0x51], 4).fault, Some(Faute::CallStackUnderflow));
+    assert_eq!(executer(&[0x52], 7).fault, Some(Faute::StackUnderflow));
+    assert_eq!(executer(&[0x50, 0, 0, 0x00], 6).fault, Some(Faute::BadJump));
+}

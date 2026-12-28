@@ -1,3 +1,4 @@
+use crate::appels::PileAppels;
 use crate::{decoder, memoire, operations, sauts, Instruction, Pile};
 use contrats::{Bilan, Budget, Environnement, Faute, Memoire, Moteur, Programme};
 
@@ -6,6 +7,7 @@ pub struct Vm;
 struct Tour {
     pc: usize,
     pile: Pile,
+    appels: PileAppels,
     restant: u16,
     bilan: Bilan,
 }
@@ -21,6 +23,7 @@ impl Moteur for Vm {
         let mut tour = Tour {
             pc: 0,
             pile: Pile::default(),
+            appels: PileAppels::default(),
             restant: budget.get(),
             bilan: Bilan {
                 mem: memoire,
@@ -99,6 +102,17 @@ impl Tour {
                 }
                 JumpDest => {}
                 JmpX => self.pc = sauts::absolu(&programme.code, pile.depiler()?)?,
+
+                Call(d) => {
+                    self.appels.empiler(self.pc)?;
+                    self.pc = sauts::relatif(&programme.code, self.pc, d)?;
+                }
+                CallX => {
+                    let cible = pile.depiler()?;
+                    self.appels.empiler(self.pc)?;
+                    self.pc = sauts::absolu(&programme.code, cible)?;
+                }
+                Return => self.pc = self.appels.depiler()?,
 
                 Gas => pile.empiler(i64::from(self.restant))?,
                 Trace => self.bilan.trace.push(pile.depiler()?),

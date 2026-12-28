@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod appels;
 mod decodeur;
 mod instruction;
 pub mod memoire;
