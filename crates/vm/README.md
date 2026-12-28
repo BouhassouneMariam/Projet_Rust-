@@ -183,3 +183,44 @@ Les [sauts](src/sauts.rs) vérifient que l’octet cible vaut 0x43. CALL et CALL
 Le moteur reçoit un `Programme` déjà chargé et appelle les méthodes du trait `Environnement`. Le plateau ou le client fournit les valeurs de SENSE et RAND et décide de l’issue de ACT. Une tentative refusée compte pour le tour. Un second ACT produit `AlreadyActed` sans renvoyer de demande.
 
 La VM restitue les écritures effectuées avant une faute. En match, l’arène peut revenir à la mémoire sauvegardée au début du tour. À distance, le serveur transmet le bilan tel quel. Les [tests du moteur](tests/moteur.rs) et les [tests de rappels](tests/rappels.rs) exercent ces règles sans serveur.
+
+## Vérifier la robustesse de la VM
+
+```sh
+cargo test -p vm --test robustesse
+cargo test -p vm --test robustesse --release
+```
+
+Les [tests de robustesse](tests/robustesse.rs) reçoivent du code déjà extrait du fichier. Une faute prévue, comme `Truncated`, constitue une réponse normale à un programme invalide. Un arrêt brutal de Rust ferait échouer le test.
+
+### Rejouer les mêmes entrées
+
+La fonction `verifier` exécute deux fois le même programme avec le même budget, la même mémoire initiale et les mêmes réponses de l’environnement. Elle compare la mémoire finale, la trace, l’action, la faute, le gaz dépensé et l’ordre des appels. Elle contrôle aussi que le gaz facturé suffit à couvrir au moins les traces et les demandes faites au plateau.
+
+| Entrées | Nombre de cas | Construction |
+| --- | ---: | --- |
+| Programmes de deux octets | 65 536 | Chaque premier octet est associé aux 256 seconds octets possibles. |
+| Suites pseudo-aléatoires | 4 096 | 16 suites de chaque longueur entre 1 et 256 octets. La graine 42 permet de les reproduire. |
+| Agents coupés | 134 | Une copie du code de chaque agent est coupée avant chaque octet à tour de rôle. |
+| Agents avec un bit inversé | 1 072 | Chaque bit du code est inversé séparément, sans écrire sur disque. |
+
+Un résultat peut être reproductible et faux. Les autres tests comparent donc aussi la VM à des résultats calculés à l’avance.
+
+### Comprendre la boucle sans HALT
+
+La boucle contient JUMPDEST, GAS, TRACE et JMP -6, pour un coût total de 6. Avec un budget de 5, la VM exécute les trois premières instructions.
+
+| Instruction | Coût | Gaz restant | Effet |
+| --- | ---: | ---: | --- |
+| JUMPDEST | 1 | 4 | Marque le début de la boucle. |
+| GAS | 2 | 2 | Empile 2. |
+| TRACE | 1 | 1 | Enregistre 2. |
+| JMP -6 | 2 | 1 | Le solde est insuffisant, le saut est refusé. |
+
+Le bilan doit donc indiquer `OutOfGas`, 4 unités dépensées et la trace `[2]`. Avec le budget maximal, le test vérifie les 10 922 valeurs de la trace.
+
+### Comparer deux programmes de mémoire
+
+Les deux programmes utilisent les mêmes 512 couples adresse-valeur. Le premier utilise STORE et LOADX, le second STOREX et LOAD. Chaque écriture suivie de sa relecture et de TRACE coûte 11 unités, en comptant les PUSHI16. Chaque programme doit donc terminer avec exactement 5 632 unités consommées, les 512 valeurs attendues dans la trace et les mêmes 256 cases mémoire.
+
+Ces vérifications complètent les tests du moteur. La validation des en-têtes PBC et l’annulation des effets sur le plateau en cas de faute relèvent des tests du chargeur et de l’arène.
