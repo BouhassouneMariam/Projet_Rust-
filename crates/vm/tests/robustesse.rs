@@ -213,3 +213,42 @@ fn les_deux_deplacements_extremes_restent_signes() {
     assert_eq!(bilan.fault, None);
     assert_eq!(bilan.gas_used, 6);
 }
+
+#[test]
+fn les_acces_directs_et_indirects_donnent_le_meme_resultat() {
+    let mut ecriture_directe = Vec::new();
+    let mut lecture_directe = Vec::new();
+    let mut memoire = memoire_initiale();
+    let mut trace = Vec::new();
+    let mut etat = 123;
+
+    for _ in 0..512 {
+        let adresse = octet(&mut etat);
+        let haut = octet(&mut etat);
+        let bas = octet(&mut etat);
+        let valeur = i64::from(i16::from_be_bytes([haut, bas]));
+        memoire[usize::from(adresse)] = valeur;
+        trace.push(valeur);
+
+        ecriture_directe.extend([0x02, haut, bas, 0x33, adresse]);
+        ecriture_directe.extend([0x02, 0, adresse, 0x30, 0xf0]);
+
+        lecture_directe.extend([0x02, haut, bas, 0x02, 0, adresse, 0x31]);
+        lecture_directe.extend([0x32, adresse, 0xf0]);
+    }
+
+    let budget = 512 * 11;
+    for mut code in [ecriture_directe, lecture_directe] {
+        code.push(0x00);
+        let programme = Programme {
+            constantes: vec![],
+            code,
+        };
+        let (bilan, appels) = executer(&programme, budget);
+        assert_eq!(bilan.fault, None);
+        assert_eq!(bilan.gas_used, budget);
+        assert_eq!(bilan.mem, memoire);
+        assert_eq!(bilan.trace, trace);
+        assert!(appels.is_empty());
+    }
+}
