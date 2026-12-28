@@ -68,3 +68,20 @@ fn not_vaut_un_uniquement_pour_zero() {
     verifier(not, &[5], &[0]);
     verifier(not, &[-1], &[0]);
 }
+
+#[test]
+fn combine_les_bits_des_deux_operandes() {
+    verifier(and, &[0b1100, 0b1010], &[0b1000]);
+    verifier(or, &[0b1100, 0b1010], &[0b1110]);
+    verifier(xor, &[0b1100, 0b1010], &[0b0110]);
+    verifier(and, &[-1, i64::MIN], &[i64::MIN]);
+    verifier(or, &[i64::MIN, i64::MAX], &[-1]);
+    verifier(xor, &[-1, i64::MAX], &[i64::MIN]);
+}
+
+#[test]
+fn bnot_inverse_les_64_bits() {
+    verifier(bnot, &[0], &[-1]);
+    verifier(bnot, &[5], &[-6]);
+    verifier(bnot, &[i64::MIN], &[i64::MAX]);
+}

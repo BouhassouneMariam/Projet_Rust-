@@ -50,3 +50,19 @@ pub fn gt(pile: &mut Pile) -> Result<(), Faute> {
 pub fn not(pile: &mut Pile) -> Result<(), Faute> {
     pile.unaire(|a| i64::from(a == 0))
 }
+
+pub fn and(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, b| Ok(a & b))
+}
+
+pub fn or(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, b| Ok(a | b))
+}
+
+pub fn xor(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, b| Ok(a ^ b))
+}
+
+pub fn bnot(pile: &mut Pile) -> Result<(), Faute> {
+    pile.unaire(|a| !a)
+}
