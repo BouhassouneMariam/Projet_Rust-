@@ -45,3 +45,30 @@ cargo test -p vm --test decodeur --test table_pbc
 ```
 
 Les [tests de lecture](tests/decodeur.rs) montrent les cas limites. Les [tests de la table](tests/table_pbc.rs) comparent les 43 instructions à l’[annexe B.3](https://github.com/haveneer-training/palestre/blob/master/SPEC-PBC-v1.md#b3) et vérifient les opcodes inconnus et les opérandes incomplets.
+
+## Voir la pile évoluer
+
+```sh
+cargo run -p vm --example pile
+cargo test -p vm --test pile
+```
+
+La [pile de données](src/pile.rs) réserve 64 cases. Sa hauteur indique combien de cases sont utilisées. Avec une hauteur de 2, les indices 0 et 1 contiennent les valeurs de la pile. L’indice 2 est la prochaine place libre.
+
+Dans [cet exemple](examples/pile.rs), le décodeur lit chaque instruction puis la pile applique son effet. Le sommet est à droite. Les constantes du programme sont `[42, 7]`.
+
+| pc | Instruction | Pile obtenue | Effet |
+| ---: | --- | --- | --- |
+| 0 | PUSHI16 -2 | [-2] | Empile la valeur signée -2. |
+| 3 | CONST 1 | [-2, 7] | Ajoute la constante d’indice 1. |
+| 6 | OVER | [-2, 7, -2] | Copie l’avant-dernière valeur. |
+| 7 | ROT | [7, -2, -2] | Fait passer la troisième valeur en partant du sommet au-dessus des deux autres. |
+| 8 | DROP | [7, -2] | Retire le sommet. |
+| 9 | SWAP | [-2, 7] | Échange les deux dernières valeurs. |
+| 10 | PUSHI16 0 | [-2, 7, 0] | Empile un indice. |
+| 13 | CONSTX | [-2, 7, 42] | Remplace l’indice 0 par la constante 42. |
+| 14 | DUP | [-2, 7, 42, 42] | Copie le sommet. |
+
+À l’adresse 15, HALT termine la démonstration. La boucle est limitée aux opérations de pile. Le futur moteur devra notamment vérifier et prélever le gaz avant de les appliquer.
+
+Quand il manque une valeur, la pile renvoie `StackUnderflow`. Un ajout au-delà de 64 valeurs renvoie `StackOverflow`. Une constante absente renvoie `BadConst`. Ces cas sont couverts par les [tests de pile](tests/pile.rs).
