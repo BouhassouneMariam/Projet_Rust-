@@ -1,0 +1,10 @@
+[package]
+name = "pbc"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+contrats.workspace = true
+
+[dev-dependencies]
+aide_tests.workspace = true

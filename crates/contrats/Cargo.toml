@@ -1,0 +1,4 @@
+[package]
+name = "contrats"
+version.workspace = true
+edition.workspace = true
