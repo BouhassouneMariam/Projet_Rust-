@@ -97,3 +97,37 @@ Dans [la démonstration](examples/memoire.rs), deux séquences de code illustren
 Les adresses directes tiennent déjà sur un octet. Pour les adresses prises sur la pile, `u8::try_from` refuse les valeurs négatives ou supérieures à 255 avec `OutOfBounds`. Les [tests](tests/memoire.rs) vérifient aussi les piles vides ou pleines.
 
 Cette démonstration utilise le décodeur et les quatre opérations de mémoire. En match, l’arène fournira à chaque agent sa mémoire validée. À distance, le client fournira les 256 valeurs à chaque EXEC. La boucle complète avec gestion du gaz reste à intégrer.
+
+## Exécuter une addition et ranger le résultat
+
+```sh
+cargo run -p vm --example operations
+cargo test -p vm --test operations
+```
+
+[L’exemple](examples/operations.rs) reprend les dix octets de la première démonstration. Après chaque lecture, il applique l’instruction à la pile ou à la mémoire.
+
+| Instruction | Pile avant | Pile après | Case 0 | Coût cumulé |
+| --- | --- | --- | ---: | ---: |
+| PUSHI16 2 | [] | [2] | 0 | 1 |
+| PUSHI16 3 | [2] | [2, 3] | 0 | 2 |
+| ADD | [2, 3] | [5] | 0 | 4 |
+| STORE 0 | [5] | [] | 5 | 8 |
+| HALT | [] | [] | 5 | 8 |
+
+Le petit programme additionne les coûts pour les afficher. La vérification du budget avant chaque instruction sera intégrée au moteur.
+
+### Comment les 17 opérations utilisent la pile
+
+Dans [pile.rs](src/pile.rs), une opération unaire remplace la dernière valeur. Une opération binaire lit les deux dernières, calcule le résultat et réduit la hauteur de un. Sur la pile [9, 8, 3], le motif `[.., a, b]` laisse le 9 en place et prend a = 8, b = 3. SUB donne donc [9, 5].
+
+Dans [operations.rs](src/operations.rs), `pile.binaire(|a, b| Ok(a.wrapping_add(b)))` transmet la règle de calcul à la pile. L’addition reste sur 64 bits, même si le résultat dépasse la plus grande valeur signée.
+
+| Famille | Instructions | Cas à retenir |
+| --- | --- | --- |
+| Arithmétique | ADD, SUB, MUL, DIV, MOD, NEG | DIV tronque vers zéro. MOD garde le signe du dividende. Un diviseur nul provoque DivByZero. |
+| Comparaison et logique | EQ, LT, GT, NOT | Le résultat vaut 0 ou 1. NOT 0 vaut 1. |
+| Opérations bit à bit | AND, OR, XOR, BNOT | BNOT inverse les 64 bits. BNOT 0 vaut -1. |
+| Décalages | SHL, SHR, SAR | SHR complète par des zéros. SAR propage le signe. |
+
+Un décalage hors de 0 à 63 donne 0 pour SHL et SHR. Pour SAR, il donne -1 si la valeur est négative et 0 sinon. Les [tests](tests/operations.rs) reprennent les cas de l’[annexe B.6](https://github.com/haveneer-training/palestre/blob/master/SPEC-PBC-v1.md#b6).

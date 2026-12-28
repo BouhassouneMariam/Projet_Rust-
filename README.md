@@ -34,7 +34,16 @@ Les huit tests de démarrage vérifient les échanges avec des simulations. Les 
 
 ### Mariam
 
-Le [décodeur de la VM](crates/vm/README.md) lit les 43 instructions PBC. Lancer `cargo run -p vm --example decodage` pour suivre la lecture d’une addition et `cargo run -p vm --example pile` pour voir les opérations de pile. L’exemple `cargo run -p vm --example memoire` montre comment conserver une valeur entre deux tours. Le moteur d’exécution et la facturation du gaz restent à développer. Pour les capteurs, utiliser [l’exemple d’environnement simulé](crates/vm/tests/demarrage.rs).
+Le [guide de la VM](crates/vm/README.md) présente quatre exemples à lancer avec `cargo run -p vm --example <nom>`.
+
+| Exemple | Ce qu’on peut observer |
+| --- | --- |
+| `decodage` | Lecture des instructions et calcul des tailles |
+| `pile` | Évolution des valeurs au sommet de la pile |
+| `memoire` | Conservation d’une valeur entre deux tours |
+| `operations` | Addition de 2 et 3 puis écriture de 5 en mémoire |
+
+Le moteur complet et le contrôle du budget de gaz restent à développer. Pour les capteurs, utiliser [l’exemple d’environnement simulé](crates/vm/tests/demarrage.rs).
 
 ### Thea
 
