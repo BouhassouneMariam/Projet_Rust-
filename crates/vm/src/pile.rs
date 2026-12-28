@@ -71,4 +71,18 @@ impl Pile {
         (*a, *b, *c) = (*b, *c, *a);
         Ok(())
     }
+
+    pub fn empiler_constante(&mut self, constantes: &[i64], indice: u16) -> Result<(), Faute> {
+        let valeur = constantes.get(usize::from(indice)).ok_or(Faute::BadConst)?;
+        self.empiler(*valeur)
+    }
+
+    pub fn remplacer_indice_par_constante(&mut self, constantes: &[i64]) -> Result<(), Faute> {
+        let sommet = self.donnees[..self.hauteur]
+            .last_mut()
+            .ok_or(Faute::StackUnderflow)?;
+        let indice = usize::try_from(*sommet).map_err(|_| Faute::BadConst)?;
+        *sommet = *constantes.get(indice).ok_or(Faute::BadConst)?;
+        Ok(())
+    }
 }

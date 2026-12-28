@@ -92,3 +92,45 @@ fn une_pile_pleine_accepte_les_permutations_mais_pas_les_copies() {
     pile.tourner().unwrap();
     assert_eq!(&pile.valeurs()[61..], &[63, 62, 61]);
 }
+
+#[test]
+fn const_ajoute_la_valeur_et_constx_remplace_son_indice() {
+    let constantes = [42, -7];
+    let mut pile = Pile::default();
+    pile.empiler_constante(&constantes, 1).unwrap();
+    pile.empiler(0).unwrap();
+    pile.remplacer_indice_par_constante(&constantes).unwrap();
+    assert_eq!(pile.valeurs(), &[-7, 42]);
+}
+
+#[test]
+fn constx_fonctionne_meme_sur_une_pile_pleine() {
+    let mut pile = Pile::default();
+    for _ in 0..64 {
+        pile.empiler(0).unwrap();
+    }
+
+    assert_eq!(pile.empiler_constante(&[42], 0), Err(Faute::StackOverflow));
+    pile.remplacer_indice_par_constante(&[42]).unwrap();
+    assert_eq!(pile.valeurs().len(), 64);
+    assert_eq!(pile.sommet(), Ok(42));
+}
+
+#[test]
+fn distingue_un_indice_absent_d_un_indice_invalide() {
+    let mut pile = Pile::default();
+    assert_eq!(
+        pile.remplacer_indice_par_constante(&[42]),
+        Err(Faute::StackUnderflow)
+    );
+    assert_eq!(pile.empiler_constante(&[42], 1), Err(Faute::BadConst));
+
+    for indice in [-1, 1, i64::MAX] {
+        pile.empiler(indice).unwrap();
+        assert_eq!(
+            pile.remplacer_indice_par_constante(&[42]),
+            Err(Faute::BadConst)
+        );
+        assert_eq!(pile.depiler(), Ok(indice));
+    }
+}
