@@ -1,0 +1,82 @@
+use aide_tests::EnvironnementSimule;
+use contrats::{Bilan, Budget, Faute, Lecture, Moteur, Programme};
+use vm::Vm;
+
+fn executer(code: &[u8], budget: u16) -> Bilan {
+    let programme = Programme {
+        constantes: vec![42],
+        code: code.to_vec(),
+    };
+    let mut environnement = EnvironnementSimule {
+        lecture: Lecture::Valeur(0),
+        action_acceptee: false,
+        tirage: 0,
+        appels: Vec::new(),
+    };
+    Vm.executer(
+        &programme,
+        [0; 256],
+        Budget::new(budget).unwrap(),
+        &mut environnement,
+    )
+    .unwrap()
+}
+
+#[test]
+fn halt_termine_le_tour_sans_lire_la_suite() {
+    let bilan = executer(&[0x00, 0xff], 1);
+    assert_eq!(bilan.fault, None);
+    assert_eq!(bilan.gas_used, 0);
+}
+
+#[test]
+fn le_budget_exact_permet_encore_halt() {
+    let code = [0x02, 0, 2, 0x02, 0, 3, 0x10, 0x33, 0, 0x00];
+    let bilan = executer(&code, 8);
+    assert_eq!(bilan.fault, None);
+    assert_eq!(bilan.mem[0], 5);
+    assert_eq!(bilan.gas_used, 8);
+
+    let refus = executer(&code, 7);
+    assert_eq!(refus.fault, Some(Faute::OutOfGas));
+    assert_eq!(refus.mem[0], 0);
+    assert_eq!(refus.gas_used, 4);
+}
+
+#[test]
+fn le_decodage_precede_le_paiement_meme_sans_gaz() {
+    for (fin, faute) in [
+        (&[][..], Faute::PcOutOfRange),
+        (&[0xff], Faute::BadOpcode),
+        (&[0x02, 0], Faute::Truncated),
+    ] {
+        let code = [&[0x02, 0, 1][..], fin].concat();
+        let bilan = executer(&code, 1);
+        assert_eq!(bilan.fault, Some(faute));
+        assert_eq!(bilan.gas_used, 1);
+    }
+}
+
+#[test]
+fn une_instruction_payee_peut_fauter_sans_annuler_les_ecritures() {
+    let code = [0x01, 0, 0, 0x33, 7, 0x32, 7, 0x02, 0, 0, 0x13, 0x00];
+    let bilan = executer(&code, 16);
+    assert_eq!(bilan.fault, Some(Faute::DivByZero));
+    assert_eq!(bilan.mem[7], 42);
+    assert_eq!(bilan.gas_used, 16);
+}
+
+#[test]
+fn gas_lit_le_solde_apres_paiement_et_trace_depile() {
+    let bilan = executer(&[0x71, 0xf0, 0x71, 0xf0, 0xf0], 1000);
+    assert_eq!(bilan.trace, [998, 995]);
+    assert_eq!(bilan.fault, Some(Faute::StackUnderflow));
+    assert_eq!(bilan.gas_used, 7);
+}
+
+#[test]
+fn le_manque_de_gaz_est_prioritaire_sur_la_pile_pleine() {
+    let code = [0x02, 0, 1].repeat(65);
+    assert_eq!(executer(&code, 64).fault, Some(Faute::OutOfGas));
+    assert_eq!(executer(&code, 65).fault, Some(Faute::StackOverflow));
+}
