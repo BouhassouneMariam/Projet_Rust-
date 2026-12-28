@@ -34,7 +34,7 @@ Les huit tests de démarrage vérifient les échanges avec des simulations. Les 
 
 ### Mariam
 
-Le [guide de la VM](crates/vm/README.md) présente cinq exemples à lancer avec `cargo run -p vm --example <nom>`.
+Le [guide de la VM](crates/vm/README.md) et le [guide des agents](agents/README.md) présentent six exemples à lancer avec `cargo run -p vm --example <nom>`.
 
 | Exemple | Ce qu’on peut observer |
 | --- | --- |
@@ -43,6 +43,7 @@ Le [guide de la VM](crates/vm/README.md) présente cinq exemples à lancer avec 
 | `memoire` | Conservation d’une valeur entre deux tours |
 | `operations` | Addition de 2 et 3 puis écriture de 5 en mémoire |
 | `moteur` | Deux budgets pour l’addition puis un agent qui ramasse une ressource si la case en contient |
+| `agents` | Exécution des quatre fichiers `.pbc` avec des réponses de plateau simulées |
 
 Pour tester le moteur, lancer `cargo test -p vm --test moteur --test rappels`. L’[exemple complet](crates/vm/examples/moteur.rs) utilise `vm::Vm` avec le trait `contrats::Moteur`. Les [tests de rappels](crates/vm/tests/rappels.rs) montrent comment remplacer l’environnement pour simuler un plateau ou une coupure réseau.
 
