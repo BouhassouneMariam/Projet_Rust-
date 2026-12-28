@@ -1,12 +1,13 @@
 #![forbid(unsafe_code)]
 
 mod programmes;
+mod situation;
 
 #[cfg(test)]
 mod tests;
 
-use aide_tests::EnvironnementSimule;
-use contrats::{Budget, Lecture, Moteur, Programme};
+use contrats::{Budget, Moteur, Programme};
+use situation::Situation;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::Path;
@@ -64,11 +65,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             continue;
         }
         let programme = lire_agent(nom, &code)?;
-        let mut env = EnvironnementSimule {
-            lecture: Lecture::Valeur(3),
-            tirage: 0,
-            action_acceptee: true,
-            appels: vec![],
+        let mut env = if nom == "smart" {
+            Situation {
+                obstacles: 0b0001,
+                voisins_occupes: 0b0010,
+                ressources_voisines: 0b0110,
+                ..Situation::default()
+            }
+        } else {
+            Situation {
+                quantite: 3,
+                ..Situation::default()
+            }
         };
         let bilan = Vm.executer(&programme, [0; 256], Budget::try_from(1000_u16)?, &mut env)?;
         println!(
