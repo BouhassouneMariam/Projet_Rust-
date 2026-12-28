@@ -116,3 +116,42 @@ fn les_acces_indirects_verifient_le_nombre_de_valeurs() {
     assert_eq!(pile.valeurs(), &[7]);
     assert_eq!(memoire, [0; 256]);
 }
+
+#[test]
+fn la_memoire_persiste_quand_la_pile_est_videe() {
+    let mut pile = Pile::default();
+    let mut memoire = [0; 256];
+
+    pile.empiler(42).unwrap();
+    pile.empiler(7).unwrap();
+    storex(&mut pile, &mut memoire).unwrap();
+    load(&mut pile, &memoire, 7).unwrap();
+    assert_eq!(pile.valeurs(), &[42]);
+
+    pile.vider();
+    pile.empiler(7).unwrap();
+    loadx(&mut pile, &memoire).unwrap();
+    assert_eq!(pile.valeurs(), &[42]);
+    store(&mut pile, &mut memoire, 0).unwrap();
+    assert_eq!(memoire[0], 42);
+    assert_eq!(memoire[7], 42);
+    assert!(pile.valeurs().is_empty());
+}
+
+#[test]
+fn deux_agents_peuvent_utiliser_la_meme_adresse_sans_partager_de_valeur() {
+    let mut pile = Pile::default();
+    let mut memoire_a = [0; 256];
+    let mut memoire_b = [0; 256];
+
+    pile.empiler(i64::MAX).unwrap();
+    store(&mut pile, &mut memoire_a, 0).unwrap();
+    pile.empiler(-7).unwrap();
+    pile.empiler(0).unwrap();
+    storex(&mut pile, &mut memoire_b).unwrap();
+
+    load(&mut pile, &memoire_a, 0).unwrap();
+    assert_eq!(pile.depiler(), Ok(i64::MAX));
+    load(&mut pile, &memoire_b, 0).unwrap();
+    assert_eq!(pile.depiler(), Ok(-7));
+}
