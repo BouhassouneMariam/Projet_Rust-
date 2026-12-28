@@ -6,6 +6,7 @@ pub mod memoire;
 mod moteur;
 pub mod operations;
 mod pile;
+mod sauts;
 
 pub use decodeur::decoder;
 pub use instruction::Instruction;

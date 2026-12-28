@@ -80,3 +80,38 @@ fn le_manque_de_gaz_est_prioritaire_sur_la_pile_pleine() {
     assert_eq!(executer(&code, 64).fault, Some(Faute::OutOfGas));
     assert_eq!(executer(&code, 65).fault, Some(Faute::StackOverflow));
 }
+
+#[test]
+fn un_saut_peut_atteindre_un_marqueur_dans_un_operande() {
+    let bilan = executer(&[0x40, 0, 2, 0x02, 0, 0x43, 0x00], 3);
+    assert_eq!(bilan.fault, None);
+    assert_eq!(bilan.gas_used, 3);
+}
+
+#[test]
+fn les_sauts_conditionnels_ne_verifient_que_les_cibles_prises() {
+    for (opcode, condition) in [(0x41, 0), (0x42, 1)] {
+        let mut code = [0x02, 0, condition, opcode, 0x7f, 0xff, 0x00];
+        assert_eq!(executer(&code, 3).fault, Some(Faute::BadJump));
+        code[2] = 1 - condition;
+        assert_eq!(executer(&code, 3).fault, None);
+    }
+}
+
+#[test]
+fn jmpx_attend_une_adresse_absolue_marquee() {
+    let mut code = [0x02, 0, 4, 0x44, 0x43, 0x00];
+    assert_eq!(executer(&code, 5).fault, None);
+    for cible in [-1_i16, 5, 6] {
+        code[1..3].copy_from_slice(&cible.to_be_bytes());
+        assert_eq!(executer(&code, 5).fault, Some(Faute::BadJump));
+    }
+}
+
+#[test]
+fn le_gaz_borne_une_boucle_qui_revient_en_arriere() {
+    let bilan = executer(&[0x43, 0x40, 0xff, 0xfc], u16::MAX);
+    assert_eq!(bilan.fault, Some(Faute::OutOfGas));
+    assert_eq!(bilan.gas_used, u16::MAX);
+    assert_eq!(executer(&[0x40, 0xff, 0xfc], 2).fault, Some(Faute::BadJump));
+}

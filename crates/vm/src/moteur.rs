@@ -1,4 +1,4 @@
-use crate::{decoder, memoire, operations, Instruction, Pile};
+use crate::{decoder, memoire, operations, sauts, Instruction, Pile};
 use contrats::{Bilan, Budget, Environnement, Faute, Memoire, Moteur, Programme};
 
 pub struct Vm;
@@ -89,6 +89,16 @@ impl Tour {
                 StoreX => memoire::storex(pile, &mut self.bilan.mem)?,
                 Load(k) => memoire::load(pile, &self.bilan.mem, k)?,
                 Store(k) => memoire::store(pile, &mut self.bilan.mem, k)?,
+
+                Jmp(d) => self.pc = sauts::relatif(&programme.code, self.pc, d)?,
+                Jz(d) | Jnz(d) => {
+                    let est_zero = pile.depiler()? == 0;
+                    if est_zero == matches!(instruction, Jz(_)) {
+                        self.pc = sauts::relatif(&programme.code, self.pc, d)?;
+                    }
+                }
+                JumpDest => {}
+                JmpX => self.pc = sauts::absolu(&programme.code, pile.depiler()?)?,
 
                 Gas => pile.empiler(i64::from(self.restant))?,
                 Trace => self.bilan.trace.push(pile.depiler()?),
