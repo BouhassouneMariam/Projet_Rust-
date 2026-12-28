@@ -40,3 +40,55 @@ fn repart_a_vide_au_tour_suivant() {
     pile.empiler(-3).unwrap();
     assert_eq!(pile.valeurs(), &[-3]);
 }
+
+#[test]
+fn dup_copie_le_sommet_et_over_copie_la_valeur_precedente() {
+    let mut pile = Pile::default();
+    pile.empiler(2).unwrap();
+    pile.empiler(3).unwrap();
+
+    pile.copier_avant_dernier().unwrap();
+    assert_eq!(pile.valeurs(), &[2, 3, 2]);
+    pile.dupliquer().unwrap();
+    assert_eq!(pile.valeurs(), &[2, 3, 2, 2]);
+}
+
+#[test]
+fn swap_et_rot_ne_modifient_que_les_derniers_elements() {
+    let mut pile = Pile::default();
+    for valeur in [9, 1, 2, 3] {
+        pile.empiler(valeur).unwrap();
+    }
+
+    pile.echanger().unwrap();
+    assert_eq!(pile.valeurs(), &[9, 1, 3, 2]);
+    pile.tourner().unwrap();
+    assert_eq!(pile.valeurs(), &[9, 3, 2, 1]);
+}
+
+#[test]
+fn refuse_les_operations_sans_assez_de_valeurs() {
+    let mut pile = Pile::default();
+    assert_eq!(pile.dupliquer(), Err(Faute::StackUnderflow));
+    pile.empiler(1).unwrap();
+    assert_eq!(pile.echanger(), Err(Faute::StackUnderflow));
+    assert_eq!(pile.copier_avant_dernier(), Err(Faute::StackUnderflow));
+
+    pile.empiler(2).unwrap();
+    assert_eq!(pile.tourner(), Err(Faute::StackUnderflow));
+    assert_eq!(pile.valeurs(), &[1, 2]);
+}
+
+#[test]
+fn une_pile_pleine_accepte_les_permutations_mais_pas_les_copies() {
+    let mut pile = Pile::default();
+    for valeur in 0..64 {
+        pile.empiler(valeur).unwrap();
+    }
+
+    assert_eq!(pile.dupliquer(), Err(Faute::StackOverflow));
+    assert_eq!(pile.copier_avant_dernier(), Err(Faute::StackOverflow));
+    pile.echanger().unwrap();
+    pile.tourner().unwrap();
+    assert_eq!(&pile.valeurs()[61..], &[63, 62, 61]);
+}

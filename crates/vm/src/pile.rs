@@ -35,13 +35,40 @@ impl Pile {
         Ok(())
     }
 
+    pub fn sommet(&self) -> Result<i64, Faute> {
+        self.valeurs().last().copied().ok_or(Faute::StackUnderflow)
+    }
+
     pub fn depiler(&mut self) -> Result<i64, Faute> {
-        let valeur = self
-            .valeurs()
-            .last()
-            .copied()
-            .ok_or(Faute::StackUnderflow)?;
+        let valeur = self.sommet()?;
         self.hauteur -= 1;
         Ok(valeur)
+    }
+
+    pub fn dupliquer(&mut self) -> Result<(), Faute> {
+        self.empiler(self.sommet()?)
+    }
+
+    pub fn echanger(&mut self) -> Result<(), Faute> {
+        let [.., a, b] = &mut self.donnees[..self.hauteur] else {
+            return Err(Faute::StackUnderflow);
+        };
+        std::mem::swap(a, b);
+        Ok(())
+    }
+
+    pub fn copier_avant_dernier(&mut self) -> Result<(), Faute> {
+        let [.., a, _] = self.valeurs() else {
+            return Err(Faute::StackUnderflow);
+        };
+        self.empiler(*a)
+    }
+
+    pub fn tourner(&mut self) -> Result<(), Faute> {
+        let [.., a, b, c] = &mut self.donnees[..self.hauteur] else {
+            return Err(Faute::StackUnderflow);
+        };
+        (*a, *b, *c) = (*b, *c, *a);
+        Ok(())
     }
 }
