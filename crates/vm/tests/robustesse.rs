@@ -137,3 +137,79 @@ fn les_agents_supportent_les_coupures_et_les_inversions_de_bits() {
         }
     }
 }
+
+#[test]
+fn une_boucle_sans_halt_s_arrete_avant_la_premiere_instruction_trop_chere() {
+    let programme = Programme {
+        constantes: vec![],
+        code: vec![0x43, 0x71, 0xf0, 0x40, 0xff, 0xfa],
+    };
+    for (budget, gaz_utilise, trace) in [
+        (1, 1, vec![]),
+        (2, 1, vec![]),
+        (3, 3, vec![]),
+        (4, 4, vec![1]),
+        (5, 4, vec![2]),
+        (6, 6, vec![3]),
+        (7, 7, vec![4]),
+        (8, 7, vec![5]),
+        (9, 9, vec![6]),
+        (10, 10, vec![7, 1]),
+    ] {
+        let (bilan, appels) = executer(&programme, budget);
+        assert_eq!(bilan.fault, Some(Faute::OutOfGas), "budget {budget}");
+        assert_eq!(bilan.gas_used, gaz_utilise, "budget {budget}");
+        assert_eq!(bilan.trace, trace, "budget {budget}");
+        assert!(appels.is_empty());
+    }
+}
+
+#[test]
+fn une_longue_trace_reste_exacte_jusqu_au_budget_maximal() {
+    let programme = Programme {
+        constantes: vec![],
+        code: vec![0x43, 0x71, 0xf0, 0x40, 0xff, 0xfa],
+    };
+    let (bilan, _) = executer(&programme, u16::MAX);
+    assert_eq!(bilan.fault, Some(Faute::OutOfGas));
+    assert_eq!(bilan.gas_used, u16::MAX);
+    assert_eq!(bilan.trace.len(), 10_922);
+    for (tour, solde) in bilan.trace.iter().enumerate() {
+        assert_eq!(*solde, 65_532 - 6 * tour as i64);
+    }
+}
+
+#[test]
+fn la_derniere_constante_est_accessible_dans_un_programme_de_taille_maximale() {
+    let mut programme = Programme {
+        constantes: vec![0; 4095],
+        code: vec![0x43; 65_530],
+    };
+    programme.constantes[4094] = i64::MIN;
+    programme.code.extend([0x01, 0x0f, 0xfe, 0xf0, 0x00]);
+    let (bilan, _) = executer(&programme, u16::MAX);
+    assert_eq!(bilan.fault, None);
+    assert_eq!(bilan.gas_used, 65_532);
+    assert_eq!(bilan.trace, [i64::MIN]);
+
+    programme.code[65_532] = 0xff;
+    let (bilan, _) = executer(&programme, u16::MAX);
+    assert_eq!(bilan.fault, Some(Faute::BadConst));
+    assert_eq!(bilan.gas_used, 65_531);
+    assert!(bilan.trace.is_empty());
+}
+
+#[test]
+fn les_deux_deplacements_extremes_restent_signes() {
+    let mut code = vec![0xff; 32_774];
+    code[..3].copy_from_slice(&[0x40, 0x7f, 0xff]);
+    code[32_770..].copy_from_slice(&[0x43, 0x40, 0x80, 0x00]);
+    code[6..8].copy_from_slice(&[0x43, 0x00]);
+    let programme = Programme {
+        constantes: vec![],
+        code,
+    };
+    let (bilan, _) = executer(&programme, 6);
+    assert_eq!(bilan.fault, None);
+    assert_eq!(bilan.gas_used, 6);
+}
