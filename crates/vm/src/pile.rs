@@ -45,6 +45,26 @@ impl Pile {
         Ok(valeur)
     }
 
+    pub(crate) fn unaire(&mut self, operation: fn(i64) -> i64) -> Result<(), Faute> {
+        let [.., a] = &mut self.donnees[..self.hauteur] else {
+            return Err(Faute::StackUnderflow);
+        };
+        *a = operation(*a);
+        Ok(())
+    }
+
+    pub(crate) fn binaire(
+        &mut self,
+        operation: fn(i64, i64) -> Result<i64, Faute>,
+    ) -> Result<(), Faute> {
+        let [.., a, b] = &mut self.donnees[..self.hauteur] else {
+            return Err(Faute::StackUnderflow);
+        };
+        *a = operation(*a, *b)?;
+        self.hauteur -= 1;
+        Ok(())
+    }
+
     pub fn dupliquer(&mut self) -> Result<(), Faute> {
         self.empiler(self.sommet()?)
     }

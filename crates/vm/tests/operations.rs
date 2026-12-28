@@ -1,0 +1,52 @@
+use contrats::Faute;
+use vm::operations::*;
+use vm::Pile;
+
+type Operation = fn(&mut Pile) -> Result<(), Faute>;
+
+fn verifier(operation: Operation, avant: &[i64], apres: &[i64]) {
+    let mut pile = Pile::default();
+    for &valeur in avant {
+        pile.empiler(valeur).unwrap();
+    }
+    operation(&mut pile).unwrap();
+    assert_eq!(pile.valeurs(), apres, "pile initiale {avant:?}");
+}
+
+#[test]
+fn respecte_l_ordre_des_operandes_et_preserve_le_fond_de_pile() {
+    verifier(add, &[9, 2, 3], &[9, 5]);
+    verifier(sub, &[9, 8, 3], &[9, 5]);
+    verifier(mul, &[9, 4, -3], &[9, -12]);
+    verifier(neg, &[9, -7], &[9, 7]);
+}
+
+#[test]
+fn les_depassements_restent_sur_64_bits() {
+    verifier(add, &[i64::MAX, 1], &[i64::MIN]);
+    verifier(sub, &[i64::MIN, 1], &[i64::MAX]);
+    verifier(mul, &[i64::MAX, 2], &[-2]);
+    verifier(neg, &[i64::MIN], &[i64::MIN]);
+    verifier(div, &[i64::MIN, -1], &[i64::MIN]);
+    verifier(modulo, &[i64::MIN, -1], &[0]);
+}
+
+#[test]
+fn la_division_tronque_vers_zero_et_le_reste_garde_le_signe_du_dividende() {
+    verifier(div, &[-7, 2], &[-3]);
+    verifier(div, &[7, -2], &[-3]);
+    verifier(modulo, &[-7, 2], &[-1]);
+    verifier(modulo, &[7, -2], &[1]);
+}
+
+#[test]
+fn division_et_modulo_par_zero_laissent_la_pile_intacte() {
+    for operation in [div, modulo] {
+        let mut pile = Pile::default();
+        pile.empiler(0).unwrap();
+        assert_eq!(operation(&mut pile), Err(Faute::StackUnderflow));
+        pile.empiler(0).unwrap();
+        assert_eq!(operation(&mut pile), Err(Faute::DivByZero));
+        assert_eq!(pile.valeurs(), &[0, 0]);
+    }
+}
