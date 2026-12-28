@@ -1,0 +1,7 @@
+[package]
+name = "aide_tests"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+contrats.workspace = true

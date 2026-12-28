@@ -1,0 +1,10 @@
+[package]
+name = "palestre"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+arena.workspace = true
+pbc.workspace = true
+reseau.workspace = true
+vm.workspace = true

@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/contrats",
+    "crates/aide_tests",
+    "crates/vm",
+    "crates/pbc",
+    "crates/arena",
+    "crates/reseau",
+    "crates/palestre",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+contrats = { path = "crates/contrats" }
+aide_tests = { path = "crates/aide_tests" }
+vm = { path = "crates/vm" }
+pbc = { path = "crates/pbc" }
+arena = { path = "crates/arena" }
+reseau = { path = "crates/reseau" }
