@@ -1,8 +1,21 @@
 use crate::appels::PileAppels;
 use crate::{decoder, memoire, operations, sauts, Instruction, Pile};
-use contrats::{Bilan, Budget, Environnement, Faute, Memoire, Moteur, Programme};
+use contrats::{
+    Action, Bilan, Budget, Environnement, Faute, Lecture, Memoire, Moteur, Programme, Tentative,
+};
 
 pub struct Vm;
+
+enum Arret<E> {
+    Machine(Faute),
+    Environnement(E),
+}
+
+impl<E> From<Faute> for Arret<E> {
+    fn from(faute: Faute) -> Self {
+        Self::Machine(faute)
+    }
+}
 
 struct Tour {
     pc: usize,
@@ -18,7 +31,7 @@ impl Moteur for Vm {
         programme: &Programme,
         memoire: Memoire,
         budget: Budget,
-        _environnement: &mut E,
+        environnement: &mut E,
     ) -> Result<Bilan, E::Erreur> {
         let mut tour = Tour {
             pc: 0,
@@ -34,7 +47,11 @@ impl Moteur for Vm {
             },
         };
 
-        tour.bilan.fault = tour.derouler(programme).err();
+        match tour.derouler(programme, environnement) {
+            Ok(()) => {}
+            Err(Arret::Machine(faute)) => tour.bilan.fault = Some(faute),
+            Err(Arret::Environnement(erreur)) => return Err(erreur),
+        }
         tour.bilan.gas_used = budget.get() - tour.restant;
         Ok(tour.bilan)
     }
@@ -51,7 +68,33 @@ impl Tour {
         Ok(instruction)
     }
 
-    fn derouler(&mut self, programme: &Programme) -> Result<(), Faute> {
+    fn agir<E: Environnement>(
+        &mut self,
+        numero: u8,
+        environnement: &mut E,
+    ) -> Result<(), Arret<E::Erreur>> {
+        if self.bilan.act.is_some() {
+            return Err(Faute::AlreadyActed.into());
+        }
+        let kind = match numero {
+            0 => Action::Move,
+            1 => Action::Take,
+            2 => Action::Drop,
+            3 => Action::Eat,
+            _ => return Err(Faute::BadAction.into()),
+        };
+        let arg = self.pile.depiler()?;
+        let ok = environnement.act(kind, arg).map_err(Arret::Environnement)?;
+        self.bilan.act = Some(Tentative { kind, arg, ok });
+        self.pile.empiler(i64::from(ok))?;
+        Ok(())
+    }
+
+    fn derouler<E: Environnement>(
+        &mut self,
+        programme: &Programme,
+        environnement: &mut E,
+    ) -> Result<(), Arret<E::Erreur>> {
         use Instruction::*;
 
         loop {
@@ -114,9 +157,14 @@ impl Tour {
                 }
                 Return => self.pc = self.appels.depiler()?,
 
+                Sense(k) => match environnement.sense(k).map_err(Arret::Environnement)? {
+                    Lecture::Valeur(v) => pile.empiler(v)?,
+                    Lecture::Faute(faute) => return Err(faute.into()),
+                },
+                Act(k) => self.agir(k, environnement)?,
+                Rand => pile.empiler(environnement.rand().map_err(Arret::Environnement)?)?,
                 Gas => pile.empiler(i64::from(self.restant))?,
                 Trace => self.bilan.trace.push(pile.depiler()?),
-                _ => return Err(Faute::BadOpcode),
             }
         }
     }
