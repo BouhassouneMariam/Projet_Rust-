@@ -66,3 +66,31 @@ pub fn xor(pile: &mut Pile) -> Result<(), Faute> {
 pub fn bnot(pile: &mut Pile) -> Result<(), Faute> {
     pile.unaire(|a| !a)
 }
+
+pub fn shl(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, n| {
+        Ok(match n {
+            0..=63 => ((a as u64) << n) as i64,
+            _ => 0,
+        })
+    })
+}
+
+pub fn shr(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, n| {
+        Ok(match n {
+            0..=63 => ((a as u64) >> n) as i64,
+            _ => 0,
+        })
+    })
+}
+
+pub fn sar(pile: &mut Pile) -> Result<(), Faute> {
+    pile.binaire(|a, n| {
+        Ok(match n {
+            0..=63 => a >> n,
+            _ if a < 0 => -1,
+            _ => 0,
+        })
+    })
+}

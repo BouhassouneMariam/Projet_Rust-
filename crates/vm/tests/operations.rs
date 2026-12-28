@@ -85,3 +85,49 @@ fn bnot_inverse_les_64_bits() {
     verifier(bnot, &[5], &[-6]);
     verifier(bnot, &[i64::MIN], &[i64::MAX]);
 }
+
+#[test]
+fn distingue_decalage_logique_et_arithmetique() {
+    verifier(shl, &[3, 2], &[12]);
+    verifier(shr, &[-1, 1], &[i64::MAX]);
+    verifier(sar, &[-1, 1], &[-1]);
+    verifier(sar, &[-7, 1], &[-4]);
+    verifier(shr, &[7, 1], &[3]);
+    verifier(sar, &[7, 1], &[3]);
+}
+
+#[test]
+fn accepte_les_decalages_de_zero_et_63_bits() {
+    for operation in [shl, shr, sar] {
+        verifier(operation, &[-7, 0], &[-7]);
+    }
+    verifier(shl, &[1, 63], &[i64::MIN]);
+    verifier(shr, &[i64::MIN, 63], &[1]);
+    verifier(sar, &[i64::MIN, 63], &[-1]);
+}
+
+#[test]
+fn les_decalages_hors_limites_ne_provoquent_pas_de_faute() {
+    for n in [i64::MIN, -1, 64, 65, 1 << 32, i64::MAX] {
+        verifier(shl, &[1, n], &[0]);
+        verifier(shr, &[-1, n], &[0]);
+        verifier(sar, &[-7, n], &[-1]);
+        verifier(sar, &[7, n], &[0]);
+    }
+}
+
+#[test]
+fn chaque_operation_verifie_le_nombre_de_valeurs() {
+    let mut pile = Pile::default();
+    for operation in [neg, not, bnot] {
+        assert_eq!(operation(&mut pile), Err(Faute::StackUnderflow));
+    }
+
+    pile.empiler(42).unwrap();
+    for operation in [
+        add, sub, mul, div, modulo, eq, lt, gt, and, or, xor, shl, shr, sar,
+    ] {
+        assert_eq!(operation(&mut pile), Err(Faute::StackUnderflow));
+        assert_eq!(pile.valeurs(), &[42]);
+    }
+}
