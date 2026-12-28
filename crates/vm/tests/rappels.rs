@@ -138,14 +138,40 @@ fn deux_tours_ne_partagent_que_la_memoire_transmise() {
     let bilan = vm.executer(&premier, [0; 256], budget, &mut env).unwrap();
     assert_eq!(bilan.fault, None);
     assert_eq!(bilan.trace, [42]);
-    let suivant = programme(&[0x32, 7, 0xf0, 0x51]);
+    let suivant = programme(&[0x32, 7, 0x04, 0xf0, 0x51]);
     let suite = vm.executer(&suivant, bilan.mem, budget, &mut env).unwrap();
     assert_eq!(suite.trace, [42]);
     assert_eq!(suite.fault, Some(Faute::CallStackUnderflow));
-    assert_eq!(suite.gas_used, 8);
+    assert_eq!(suite.gas_used, 9);
     let vide = vm
         .executer(&programme(&[0x03]), [0; 256], budget, &mut env)
         .unwrap();
     assert_eq!(vide.fault, Some(Faute::StackUnderflow));
     assert_eq!(vide.mem[7], 0);
+}
+
+#[test]
+fn chaque_tour_peut_tenter_une_action_meme_apres_une_faute() {
+    let mut vm = Vm;
+    let mut env = environnement();
+    let budget = Budget::new(14).unwrap();
+    let code = programme(&[0x02, 0, 2, 0x61, 0, 0xf0, 0xff]);
+    for _ in 0..2 {
+        let bilan = vm.executer(&code, [0; 256], budget, &mut env).unwrap();
+        assert_eq!(bilan.fault, Some(Faute::BadOpcode));
+        assert_eq!(bilan.gas_used, 14);
+        assert_eq!(bilan.trace, [1]);
+        assert_eq!(
+            bilan.act,
+            Some(Tentative {
+                kind: Action::Move,
+                arg: 2,
+                ok: true
+            })
+        );
+    }
+    assert_eq!(
+        env.appels,
+        [Appel::Act(Action::Move, 2), Appel::Act(Action::Move, 2)]
+    );
 }

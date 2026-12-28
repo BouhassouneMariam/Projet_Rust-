@@ -140,3 +140,22 @@ fn un_retour_sans_appel_et_un_appel_sans_cible_ont_des_fautes_distinctes() {
     assert_eq!(executer(&[0x52], 7).fault, Some(Faute::StackUnderflow));
     assert_eq!(executer(&[0x50, 0, 0, 0x00], 6).fault, Some(Faute::BadJump));
 }
+
+#[test]
+fn les_indices_invalides_sont_factures_et_interrompent_le_programme() {
+    for (code, cout, faute) in [
+        (&[0x01, 0, 1, 0x00][..], 1, Faute::BadConst),
+        (&[0x02, 0xff, 0xff, 0x08, 0x00], 3, Faute::BadConst),
+        (&[0x02, 1, 0, 0x30, 0x00], 5, Faute::OutOfBounds),
+        (
+            &[0x01, 0, 0, 0x02, 0xff, 0xff, 0x31, 0x00],
+            7,
+            Faute::OutOfBounds,
+        ),
+    ] {
+        let bilan = executer(code, 1000);
+        assert_eq!(bilan.fault, Some(faute));
+        assert_eq!(bilan.gas_used, cout);
+        assert_eq!(bilan.mem, [0; 256]);
+    }
+}
