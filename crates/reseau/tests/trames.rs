@@ -1,5 +1,55 @@
-use reseau::trame::{lire, Erreur, Message};
-use std::io::{self, Read};
+use reseau::trame::{ecrire, lire, Erreur, Message};
+use std::io::{self, Read, Write};
+
+#[derive(Default)]
+struct Sortie {
+    octets: Vec<u8>,
+    vidages: usize,
+}
+
+impl Write for Sortie {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = buf.len().min(2);
+        self.octets.extend_from_slice(&buf[..n]);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.vidages += 1;
+        Ok(())
+    }
+}
+
+#[test]
+fn un_rappel_est_entierement_transmis_avant_la_reponse() {
+    let mut sortie = Sortie::default();
+    ecrire(&mut sortie, Message::Rand, b"{}").unwrap();
+    assert_eq!(sortie.octets, [0x1a, 0, 0, 0, 2, b'{', b'}']);
+    assert_eq!(sortie.vidages, 1);
+}
+
+#[test]
+fn la_limite_sortante_est_verifiee_avant_le_premier_octet() {
+    let mut sortie = Vec::new();
+    let charge = vec![42; 4_194_305];
+    assert!(matches!(
+        ecrire(&mut sortie, Message::Result, &charge),
+        Err(Erreur::ChargeTropGrande(4_194_305))
+    ));
+    assert!(sortie.is_empty());
+    ecrire(&mut sortie, Message::Result, &charge[..4_194_304]).unwrap();
+    assert_eq!(&sortie[..5], &[0x1c, 0, 0x40, 0, 0]);
+    assert_eq!(&sortie[5..], &charge[..4_194_304]);
+}
+
+#[test]
+fn une_ecriture_interrompue_remonte_au_serveur() {
+    let mut espace = [0; 6];
+    assert!(matches!(
+        ecrire(&mut &mut espace[..], Message::Rand, b"{}"),
+        Err(Erreur::Transport(e)) if e.kind() == io::ErrorKind::WriteZero
+    ));
+}
 
 struct Fragment<'a>(&'a [u8]);
 

@@ -1,7 +1,8 @@
 //! Cadrage TCP vu du serveur (annexe K.2). La session valide l'ordre des messages.
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 
 const MAX_ENTRANT: u32 = 98_307;
+const MAX_SORTANT: usize = 4_194_304;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -81,4 +82,18 @@ pub fn lire(entree: &mut impl Read) -> Result<Option<Trame>, Erreur> {
     let mut charge = vec![0; longueur as usize];
     entree.read_exact(&mut charge)?;
     Ok(Some(Trame { message, charge }))
+}
+
+/// Envoie une réponse complète avant d'attendre le prochain message du client.
+pub fn ecrire(sortie: &mut impl Write, message: Message, charge: &[u8]) -> Result<(), Erreur> {
+    if charge.len() > MAX_SORTANT {
+        return Err(Erreur::ChargeTropGrande(charge.len()));
+    }
+    let mut entete = [0; 5];
+    entete[0] = message as u8;
+    entete[1..].copy_from_slice(&(charge.len() as u32).to_be_bytes());
+    sortie.write_all(&entete)?;
+    sortie.write_all(charge)?;
+    sortie.flush()?;
+    Ok(())
 }
