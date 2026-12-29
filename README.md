@@ -2,9 +2,33 @@
 
 Projet Rust de Mariam, Thea et Celhaya. L’objectif est de faire exécuter des agents PBC à distance et de rejouer un match local entre deux agents.
 
-La base de travail est sur `dev`. Les interfaces et les tests de démarrage sont prêts. La VM, le chargeur complet, l’arène et le serveur restent à développer. Les commandes `exec` et `match` ne sont pas encore disponibles.
+La base commune est sur `dev`. Sur cette branche, la VM exécute les 43 instructions PBC à partir d’un `Programme` déjà chargé. Les commandes `exec` et `match` restent à intégrer avec le chargeur, l’arène et le serveur.
 
-## Récupérer la base
+## Rejouer les tests et les démonstrations
+
+Avec Rust stable et Cargo installés, ouvrir un terminal à la racine du dépôt sur cette branche et lancer la commande suivante.
+
+```sh
+cargo reproduire
+```
+
+La commande compile `palestre` en mode release, lance les tests de tous les paquets, puis exécute les exemples `moteur` et `agents`. Les fichiers PBC du dossier [agents](agents/README.md) sont lus tels quels. L’environnement simule les réponses du plateau. Le match entre deux agents et l’exécution à distance restent à intégrer.
+
+| Commande | Utilisation |
+| --- | --- |
+| `cargo reproduire tests` | Compiler et vérifier le projet sans lancer les démonstrations |
+| `cargo reproduire demo` | Montrer le moteur et les quatre agents sans relancer les tests |
+| `cargo reproduire --help` | Afficher les options |
+
+### Que vérifier à l’écran ?
+
+1. Avec 8 unités de gaz, la VM écrit 5 dans la case 0. Avec 7, elle rend `OutOfGas` après avoir dépensé 4 unités. Cette faute est attendue dans le scénario.
+2. Sur une case contenant 3 ressources, l’agent demande un ramassage. Sur une case vide, il économise 14 unités de gaz.
+3. Les quatre agents s’exécutent chacun sur un tour simulé. `idler` attend, `walker` va au nord, `collector` ramasse et `smart` choisit le sud.
+
+Le [lanceur Rust](crates/vm/examples/reproduire.rs) affiche chaque commande. Si une étape échoue, il s’arrête avec un code de sortie non nul. Pour isoler le problème, relancer la dernière commande affichée après `>`. Si Cargo ne reconnaît pas `reproduire`, vérifier que la copie du dépôt inclut [le fichier de configuration](.cargo/config.toml).
+
+## Récupérer la base de travail de l’équipe
 
 Installer Rust stable avec Cargo, rustfmt et Clippy. Pour une première copie du dépôt, lancer les commandes suivantes.
 
@@ -30,11 +54,22 @@ Depuis la racine, créer une branche pour la tâche choisie. Les noms ci-dessous
 | Thea | `git switch -c thea/chargeur` | `cargo test -p pbc -p arena` |
 | Celhaya | `git switch -c celhaya/trames` | `cargo test -p reseau` |
 
-Les huit tests de départ vérifient les échanges avec des simulations. On attend deux tests pour Mariam, quatre pour Thea et deux pour Celhaya. Cargo affiche aussi des lignes avec zéro test pour les cibles sans tests unitaires.
+Les huit tests de démarrage vérifient les échanges avec des simulations. Les tests du décodeur s’exécutent directement sur des octets de code. Cargo affiche aussi des lignes avec zéro test pour les cibles sans tests unitaires.
 
 ### Mariam
 
-Commencer dans [vm](crates/vm/src/lib.rs) par le décodage de HALT, d’un octet inconnu et d’un opérande incomplet. Pour exercer le moteur sans chargeur, construire directement un `Programme` avec des constantes et du code. Pour les capteurs, utiliser [l’exemple d’environnement simulé](crates/vm/tests/demarrage.rs).
+Le [guide de la VM](crates/vm/README.md) et le [guide des agents](agents/README.md) présentent six exemples à lancer avec `cargo run -p vm --example <nom>`.
+
+| Exemple | Ce qu’on peut observer |
+| --- | --- |
+| `decodage` | Lecture des instructions et calcul des tailles |
+| `pile` | Évolution des valeurs au sommet de la pile |
+| `memoire` | Conservation d’une valeur entre deux tours |
+| `operations` | Addition de 2 et 3 puis écriture de 5 en mémoire |
+| `moteur` | Deux budgets pour l’addition puis un agent qui ramasse une ressource si la case en contient |
+| `agents` | Exécution des quatre fichiers `.pbc` avec des réponses de plateau simulées |
+
+Pour tester le moteur, lancer `cargo test -p vm --test moteur --test rappels`. L’[exemple complet](crates/vm/examples/moteur.rs) utilise `vm::Vm` avec le trait `contrats::Moteur`. Les [tests de rappels](crates/vm/tests/rappels.rs) montrent comment remplacer l’environnement pour simuler un plateau ou une coupure réseau.
 
 ### Thea
 
@@ -67,7 +102,7 @@ En cas de faute, la VM renvoie la mémoire telle quelle. L’arène restaure l�
 - `Tenter(action, argument)` effectue une tentative, même si le plateau la refuse.
 - `Rappels` interroge le capteur 4, demande un tirage puis tente un déplacement vers l’est.
 
-La suite de tests finale devra couvrir le gaz, les instructions et les 16 fautes, dont `BadHeader` au chargement.
+Les tests du moteur couvrent les 15 fautes d’exécution. La seizième, `BadHeader`, relève du chargeur.
 
 ## Avant de réunir les branches
 

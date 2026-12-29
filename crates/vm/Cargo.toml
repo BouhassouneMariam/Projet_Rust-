@@ -8,3 +8,7 @@ contrats.workspace = true
 
 [dev-dependencies]
 aide_tests.workspace = true
+
+[[example]]
+name = "agents"
+test = true
