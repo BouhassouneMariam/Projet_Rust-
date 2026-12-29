@@ -10,6 +10,57 @@ fn ouverture() -> Vec<u8> {
 }
 
 #[test]
+fn la_saturation_laisse_passer_exec_et_conserve_les_programmes() {
+    let mut entree = ouverture();
+    for _ in 0..17 {
+        entree.extend(encoder(Message::Submit, HALT_PBC));
+    }
+    let demande = json!({"session":"1", "mem":vec![0; 256], "budget":1000}).to_string();
+    entree.extend(encoder(Message::Exec, demande.as_bytes()));
+    let mut flux = entree.as_slice();
+    let mut sortie = Vec::new();
+    let mut connexion = Connexion::ouvrir(&mut flux, &mut sortie).unwrap().unwrap();
+    let charge = connexion
+        .prochaine_execution(&ChargeurSimule)
+        .unwrap()
+        .unwrap();
+    assert_eq!(charge, demande.as_bytes());
+    assert_eq!(connexion.programme("1"), Some(&programme_halt()));
+    assert_eq!(connexion.programme("16"), Some(&programme_halt()));
+    assert_eq!(connexion.programme("17"), None);
+    let mut reponses = sortie.as_slice();
+    assert_eq!(reponse(&mut reponses, Message::Ready)["sessions_max"], 16);
+    for numero in 1..=16 {
+        let session = reponse(&mut reponses, Message::Session);
+        assert_eq!(session["session"], numero.to_string());
+    }
+    assert_eq!(
+        reponse(&mut reponses, Message::Error)["code"],
+        "too_many_sessions"
+    );
+    assert!(reponses.is_empty());
+}
+
+#[test]
+fn les_programmes_ne_sont_pas_partages_entre_connexions() {
+    let mut entree = ouverture();
+    entree.extend(encoder(Message::Submit, HALT_PBC));
+    entree.extend(encoder(Message::Exec, b"{}"));
+    let mut flux = entree.as_slice();
+    let mut sortie = Vec::new();
+    let mut premiere = Connexion::ouvrir(&mut flux, &mut sortie).unwrap().unwrap();
+    premiere.prochaine_execution(&ChargeurSimule).unwrap();
+    let autre = ouverture();
+    let mut seconde_entree = autre.as_slice();
+    let mut seconde_sortie = Vec::new();
+    let seconde = Connexion::ouvrir(&mut seconde_entree, &mut seconde_sortie)
+        .unwrap()
+        .unwrap();
+    assert_eq!(seconde.programme("1"), None);
+    assert_eq!(premiere.programme("1"), Some(&programme_halt()));
+}
+
+#[test]
 fn session_identifie_le_fichier_entier_et_la_taille_du_code_seul() {
     let mut entree = ouverture();
     entree.extend(encoder(Message::Submit, HALT_PBC));
