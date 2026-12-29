@@ -23,6 +23,10 @@ Le lanceur vit avec les exemples de la VM pour permettre une démonstration ind�
 
 Le premier essai dans le dossier OneDrive a signalé des refus d’accès au cache incrémental. Une relance hors du bac à sable a passé les 86 tests. Pour limiter les écritures temporaires, le lanceur s’exécute en mode release et désactive la compilation incrémentale pour ses sous-commandes uniquement.
 
+## Vérifications
+
+Dans une copie du dépôt placée sous le projet, Cargo a combiné les deux définitions de l’alias écrites sous forme de listes. La forme texte a permis de relancer la commande dans cette copie. En remplaçant le fichier de l’agent inactif par celui du marcheur dans la copie, le test de l’agent inactif a échoué et le lanceur a renvoyé le code 1 avant les démonstrations. L’option `demo` a aussi fonctionné depuis le dossier `crates/vm`.
+
 ## Quand revoir ce choix
 
 Quand le chargeur et le plateau seront intégrés, ajouter le match réel entre deux fichiers PBC et vérifier son résultat. Quand le serveur sera disponible, prévoir une vérification séparée du protocole à distance.

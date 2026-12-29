@@ -4,7 +4,31 @@ Projet Rust de Mariam, Thea et Celhaya. L’objectif est de faire exécuter des 
 
 La base commune est sur `dev`. Sur cette branche, la VM exécute les 43 instructions PBC à partir d’un `Programme` déjà chargé. Les commandes `exec` et `match` restent à intégrer avec le chargeur, l’arène et le serveur.
 
-## Récupérer la base
+## Rejouer les tests et les démonstrations
+
+Avec Rust stable et Cargo installés, ouvrir un terminal à la racine du dépôt sur cette branche et lancer la commande suivante.
+
+```sh
+cargo reproduire
+```
+
+La commande compile `palestre` en mode release, lance les tests de tous les paquets, puis exécute les exemples `moteur` et `agents`. Les fichiers PBC du dossier [agents](agents/README.md) sont lus tels quels. L’environnement simule les réponses du plateau. Le match entre deux agents et l’exécution à distance restent à intégrer.
+
+| Commande | Utilisation |
+| --- | --- |
+| `cargo reproduire tests` | Compiler et vérifier le projet sans lancer les démonstrations |
+| `cargo reproduire demo` | Montrer le moteur et les quatre agents sans relancer les tests |
+| `cargo reproduire --help` | Afficher les options |
+
+### Que vérifier à l’écran ?
+
+1. Avec 8 unités de gaz, la VM écrit 5 dans la case 0. Avec 7, elle rend `OutOfGas` après avoir dépensé 4 unités. Cette faute est attendue dans le scénario.
+2. Sur une case contenant 3 ressources, l’agent demande un ramassage. Sur une case vide, il économise 14 unités de gaz.
+3. Les quatre agents s’exécutent chacun sur un tour simulé. `idler` attend, `walker` va au nord, `collector` ramasse et `smart` choisit le sud.
+
+Le [lanceur Rust](crates/vm/examples/reproduire.rs) affiche chaque commande. Si une étape échoue, il s’arrête avec un code de sortie non nul. Pour isoler le problème, relancer la dernière commande affichée après `>`. Si Cargo ne reconnaît pas `reproduire`, vérifier que la copie du dépôt inclut [le fichier de configuration](.cargo/config.toml).
+
+## Récupérer la base de travail de l’équipe
 
 Installer Rust stable avec Cargo, rustfmt et Clippy. Pour une première copie du dépôt, lancer les commandes suivantes.
 
