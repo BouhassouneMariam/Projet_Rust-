@@ -68,6 +68,56 @@ fn une_commande_avant_open_est_interdite() {
 }
 
 #[test]
+fn apres_ready_les_charges_des_commandes_restent_intactes() {
+    for (message, charge) in [
+        (Message::Submit, &b"PBC1\xff"[..]),
+        (Message::Exec, &b"{}"[..]),
+    ] {
+        let mut entree = encoder(Message::Open, br#"{"proto":1}"#);
+        entree.extend(encoder(message, charge));
+        let mut flux = entree.as_slice();
+        let mut sortie = Vec::new();
+        let mut connexion = Connexion::ouvrir(&mut flux, &mut sortie).unwrap().unwrap();
+        let commande = connexion.prochaine_commande().unwrap().unwrap();
+        assert_eq!(commande.message, message);
+        assert_eq!(commande.charge, charge);
+        assert!(connexion.prochaine_commande().unwrap().is_none());
+        let mut reponses = sortie.as_slice();
+        reponse(&mut reponses, Message::Ready);
+        assert!(reponses.is_empty());
+    }
+}
+
+#[test]
+fn un_second_open_ou_une_replique_spontanee_termine_la_connexion() {
+    for message in [
+        Message::Open,
+        Message::Sensed,
+        Message::Acted,
+        Message::Drew,
+        Message::Ready,
+    ] {
+        let mut entree = encoder(Message::Open, br#"{"proto":1}"#);
+        entree.extend(encoder(message, br#"{"proto":1}"#));
+        let suivante = encoder(Message::Submit, b"PBC1");
+        entree.extend_from_slice(&suivante);
+        let mut flux = entree.as_slice();
+        let mut sortie = Vec::new();
+        let mut connexion = Connexion::ouvrir(&mut flux, &mut sortie).unwrap().unwrap();
+        assert!(connexion.prochaine_commande().unwrap().is_none());
+        assert!(connexion.prochaine_commande().unwrap().is_none());
+        assert_eq!(flux, suivante);
+        let mut reponses = sortie.as_slice();
+        reponse(&mut reponses, Message::Ready);
+        assert_eq!(
+            reponse(&mut reponses, Message::Error)["code"],
+            "unexpected_message"
+        );
+        assert!(reponses.is_empty());
+    }
+}
+
+#[test]
 fn un_type_inconnu_ou_une_taille_excessive_declenche_bad_frame() {
     verifier_refus(&[0x10], "bad_frame");
     verifier_refus(&[0x11, 0xff, 0xff, 0xff, 0xff], "bad_frame");

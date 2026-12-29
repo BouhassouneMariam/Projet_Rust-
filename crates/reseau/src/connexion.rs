@@ -49,6 +49,21 @@ impl<'a, R: Read, W: Write> Connexion<'a, R, W> {
         Ok(Some(connexion))
     }
 
+    /// Lit une commande en état Idle. Traiter sa charge avant la lecture suivante.
+    /// Sur None ou erreur, le propriétaire doit fermer le flux.
+    pub fn prochaine_commande(&mut self) -> Result<Option<Trame>, Erreur> {
+        let Some(trame) = self.recevoir()? else {
+            return Ok(None);
+        };
+        match trame.message {
+            Message::Submit | Message::Exec => Ok(Some(trame)),
+            _ => {
+                self.refuser(Refus::Inattendu)?;
+                Ok(None)
+            }
+        }
+    }
+
     fn recevoir(&mut self) -> Result<Option<Trame>, Erreur> {
         if self.fermee {
             return Ok(None);
