@@ -23,4 +23,6 @@ Le binaire peut déléguer le décodage au Chargeur. Dans l’exemple seul, les 
 
 ## Quand revoir ce choix
 
+Essai du 2 janvier 2027 — En acceptant toutes les actions, le marcheur a répété le déplacement vers le nord. L’exemple refuse donc le deuxième déplacement afin de vérifier le changement de direction au troisième tour.
+
 Quand l’API du plateau sera connue, lui transmettre les programmes et vérifier la fin de partie sur trois tours avec Thea.
