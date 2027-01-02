@@ -83,27 +83,45 @@ pub(crate) fn nom_action(action: Action) -> &'static str {
 }
 
 // B.5 exclut BadHeader après le chargement.
-const FAUTES: &[(Faute, &str)] = &[
-    (Faute::BadConst, "BadConst"),
-    (Faute::BadOpcode, "BadOpcode"),
-    (Faute::Truncated, "Truncated"),
-    (Faute::PcOutOfRange, "PcOutOfRange"),
-    (Faute::BadJump, "BadJump"),
-    (Faute::StackUnderflow, "StackUnderflow"),
-    (Faute::StackOverflow, "StackOverflow"),
-    (Faute::CallStackOverflow, "CallStackOverflow"),
-    (Faute::CallStackUnderflow, "CallStackUnderflow"),
-    (Faute::OutOfGas, "OutOfGas"),
-    (Faute::DivByZero, "DivByZero"),
-    (Faute::OutOfBounds, "OutOfBounds"),
-    (Faute::BadSensor, "BadSensor"),
-    (Faute::BadAction, "BadAction"),
-    (Faute::AlreadyActed, "AlreadyActed"),
-];
+pub(crate) fn nom_faute(f: Faute) -> &'static str {
+    match f {
+        Faute::BadConst => "BadConst",
+        Faute::BadOpcode => "BadOpcode",
+        Faute::Truncated => "Truncated",
+        Faute::PcOutOfRange => "PcOutOfRange",
+        Faute::BadJump => "BadJump",
+        Faute::StackUnderflow => "StackUnderflow",
+        Faute::StackOverflow => "StackOverflow",
+        Faute::CallStackOverflow => "CallStackOverflow",
+        Faute::CallStackUnderflow => "CallStackUnderflow",
+        Faute::OutOfGas => "OutOfGas",
+        Faute::DivByZero => "DivByZero",
+        Faute::OutOfBounds => "OutOfBounds",
+        Faute::BadSensor => "BadSensor",
+        Faute::BadAction => "BadAction",
+        Faute::AlreadyActed => "AlreadyActed",
+    }
+}
 
 fn faute(nom: &str) -> Option<Faute> {
-    FAUTES
-        .iter()
-        .find(|(_, chaine)| *chaine == nom)
-        .map(|(f, _)| *f)
+    use Faute::*;
+    [
+        BadConst,
+        BadOpcode,
+        Truncated,
+        PcOutOfRange,
+        BadJump,
+        StackUnderflow,
+        StackOverflow,
+        CallStackOverflow,
+        CallStackUnderflow,
+        OutOfGas,
+        DivByZero,
+        OutOfBounds,
+        BadSensor,
+        BadAction,
+        AlreadyActed,
+    ]
+    .into_iter()
+    .find(|f| nom_faute(*f) == nom)
 }

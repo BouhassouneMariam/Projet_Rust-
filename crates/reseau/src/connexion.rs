@@ -6,6 +6,8 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 
+mod execution;
+
 pub const SESSIONS_MAX: usize = 16;
 const PROTO: u64 = 1;
 
@@ -22,6 +24,9 @@ enum Refus {
     Inattendu,
     ProgrammeInvalide,
     CapaciteAtteinte,
+    SessionInconnue,
+    Memoire,
+    Budget,
 }
 
 impl<'a, R: Read, W: Write> Connexion<'a, R, W> {
@@ -126,11 +131,14 @@ impl<'a, R: Read, W: Write> Connexion<'a, R, W> {
     }
 
     fn refuser(&mut self, refus: Refus) -> Result<(), Erreur> {
-        self.fermee = !matches!(refus, Refus::CapaciteAtteinte);
+        self.fermee = !matches!(refus, Refus::CapaciteAtteinte | Refus::SessionInconnue);
         let (code, message) = match refus {
             Refus::Cadrage => ("bad_frame", "Trame ou contenu invalide"),
             Refus::Protocole => ("bad_proto", "Version de protocole incompatible"),
             Refus::Inattendu => ("unexpected_message", "Message interdit dans cet état"),
+            Refus::SessionInconnue => ("no_such_session", "Session inconnue"),
+            Refus::Memoire => ("bad_memory", "La mémoire doit contenir 256 valeurs"),
+            Refus::Budget => ("bad_budget", "Le budget doit être compris entre 1 et 65535"),
             Refus::ProgrammeInvalide => ("bad_program", "Fichier PBC invalide"),
             Refus::CapaciteAtteinte => ("too_many_sessions", "Limite de sessions atteinte"),
         };
