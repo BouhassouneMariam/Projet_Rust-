@@ -19,7 +19,7 @@ Séparer la préparation des agents et les règles de match. Fournir un exemple 
 
 ## Choix proposé et raisons
 
-Le binaire peut déléguer le décodage au Chargeur. Dans l’exemple seul, les deux fichiers connus sont identifiés exactement et les actions sont acceptées par EnvironnementSimule. Aucun classement ne peut être déduit de ces tours simulés.
+Le binaire peut déléguer le décodage au Chargeur. Dans l’exemple seul, les deux fichiers connus sont identifiés exactement et EnvironnementSimule refuse les actions du deuxième tour. Aucun classement ne peut être déduit de ces tours simulés.
 
 ## Quand revoir ce choix
 

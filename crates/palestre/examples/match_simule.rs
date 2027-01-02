@@ -49,15 +49,13 @@ fn jouer(agents: &[Programme; 2], tours: u32, mut sortie: impl Write) -> io::Res
                 None => "aucune".to_owned(),
                 Some(t) => {
                     let direction = match t.arg {
-                        0 => "nord",
-                        1 => "est",
-                        2 => "sud",
-                        _ => "ouest",
+                        0 => "le nord",
+                        1 => "l’est",
+                        2 => "le sud",
+                        _ => "l’ouest",
                     };
                     let issue = if t.ok { "accepté" } else { "refusé" };
-                    format!("déplacement vers le {direction} ({issue})")
-                        .replace("le est", "l’est")
-                        .replace("le ouest", "l’ouest")
+                    format!("déplacement vers {direction} ({issue})")
                 }
             };
             writeln!(
