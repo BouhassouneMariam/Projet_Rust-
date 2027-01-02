@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 contrats.workspace = true
+serde_json = "1"
 
 [dev-dependencies]
 aide_tests.workspace = true
