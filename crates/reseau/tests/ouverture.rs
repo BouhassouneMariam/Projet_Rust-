@@ -1,18 +1,8 @@
+mod commun;
+use commun::{encoder, reponse};
 use reseau::connexion::Connexion;
-use reseau::trame::{self, Message};
-use serde_json::{json, Value};
-
-fn encoder(message: Message, charge: &[u8]) -> Vec<u8> {
-    let mut octets = Vec::new();
-    trame::ecrire(&mut octets, message, charge).unwrap();
-    octets
-}
-
-fn reponse(flux: &mut &[u8], message: Message) -> Value {
-    let trame = trame::lire(flux).unwrap().unwrap();
-    assert_eq!(trame.message, message);
-    serde_json::from_slice(&trame.charge).unwrap()
-}
+use reseau::trame::Message;
+use serde_json::json;
 
 #[test]
 fn ready_annonce_les_regles_avec_ou_sans_nom() {

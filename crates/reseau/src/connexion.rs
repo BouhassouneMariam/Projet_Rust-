@@ -1,6 +1,9 @@
-//! Ouverture du protocole K.3–K.4 côté serveur.
+//! Ouverture et sessions du protocole K.3–K.4 côté serveur.
 use crate::trame::{self, Erreur, Message, Trame};
+use contrats::{Chargeur, Programme};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 
 pub const SESSIONS_MAX: usize = 16;
@@ -10,12 +13,15 @@ pub struct Connexion<'a, R, W> {
     entree: &'a mut R,
     sortie: &'a mut W,
     fermee: bool,
+    programmes: BTreeMap<String, Programme>,
 }
 
 enum Refus {
     Cadrage,
     Protocole,
     Inattendu,
+    ProgrammeInvalide,
+    CapaciteAtteinte,
 }
 
 impl<'a, R: Read, W: Write> Connexion<'a, R, W> {
@@ -25,6 +31,7 @@ impl<'a, R: Read, W: Write> Connexion<'a, R, W> {
             entree,
             sortie,
             fermee: false,
+            programmes: BTreeMap::new(),
         };
         let Some(trame) = connexion.recevoir()? else {
             return Ok(None);
@@ -41,11 +48,7 @@ impl<'a, R: Read, W: Write> Connexion<'a, R, W> {
             "proto": PROTO, "spec": "PBC1", "spec_version": "1.9.0",
             "sessions_max": SESSIONS_MAX
         });
-        trame::ecrire(
-            connexion.sortie,
-            Message::Ready,
-            reponse.to_string().as_bytes(),
-        )?;
+        connexion.repondre(Message::Ready, reponse)?;
         Ok(Some(connexion))
     }
 
@@ -62,6 +65,44 @@ impl<'a, R: Read, W: Write> Connexion<'a, R, W> {
                 Ok(None)
             }
         }
+    }
+
+    /// Traite les SUBMIT jusqu'à la prochaine charge EXEC ou à la fermeture.
+    /// Le moteur doit traiter cette demande avant de reprendre la lecture.
+    pub fn prochaine_execution(
+        &mut self,
+        chargeur: &impl Chargeur,
+    ) -> Result<Option<Vec<u8>>, Erreur> {
+        while let Some(commande) = self.prochaine_commande()? {
+            if commande.message == Message::Exec {
+                return Ok(Some(commande.charge));
+            }
+            self.deposer(chargeur, &commande.charge)?;
+        }
+        Ok(None)
+    }
+
+    /// Recherche exacte de la clé opaque sur cette connexion uniquement.
+    pub fn programme(&self, session: &str) -> Option<&Programme> {
+        self.programmes.get(session)
+    }
+
+    fn deposer(&mut self, chargeur: &impl Chargeur, fichier: &[u8]) -> Result<(), Erreur> {
+        if self.programmes.len() >= SESSIONS_MAX {
+            return self.refuser(Refus::CapaciteAtteinte);
+        }
+        let Ok(programme) = chargeur.charger(fichier) else {
+            return self.refuser(Refus::ProgrammeInvalide);
+        };
+        // K.4 ne prévoit aucune suppression pendant la vie de la connexion.
+        let session = (self.programmes.len() + 1).to_string();
+        let reponse = json!({
+            "session": session,
+            "pbc_sha256": format!("{:x}", Sha256::digest(fichier)),
+            "code_len": programme.code.len(),
+        });
+        self.programmes.insert(session, programme);
+        self.repondre(Message::Session, reponse)
     }
 
     fn recevoir(&mut self) -> Result<Option<Trame>, Erreur> {
@@ -85,14 +126,23 @@ impl<'a, R: Read, W: Write> Connexion<'a, R, W> {
     }
 
     fn refuser(&mut self, refus: Refus) -> Result<(), Erreur> {
-        self.fermee = true;
+        self.fermee = !matches!(refus, Refus::CapaciteAtteinte);
         let (code, message) = match refus {
             Refus::Cadrage => ("bad_frame", "Trame ou contenu invalide"),
             Refus::Protocole => ("bad_proto", "Version de protocole incompatible"),
             Refus::Inattendu => ("unexpected_message", "Message interdit dans cet état"),
+            Refus::ProgrammeInvalide => ("bad_program", "Fichier PBC invalide"),
+            Refus::CapaciteAtteinte => ("too_many_sessions", "Limite de sessions atteinte"),
         };
-        let reponse = json!({"code": code, "message": message});
-        trame::ecrire(self.sortie, Message::Error, reponse.to_string().as_bytes())
+        self.repondre(Message::Error, json!({"code": code, "message": message}))
+    }
+
+    fn repondre(&mut self, message: Message, charge: Value) -> Result<(), Erreur> {
+        let resultat = trame::ecrire(self.sortie, message, charge.to_string().as_bytes());
+        if resultat.is_err() {
+            self.fermee = true;
+        }
+        resultat
     }
 }
 
