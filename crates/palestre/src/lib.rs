@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cli;
+pub mod match_local;
 
 use contrats::Chargeur;
 use std::{io, net::SocketAddr};
