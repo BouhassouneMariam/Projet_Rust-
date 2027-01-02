@@ -1,4 +1,4 @@
-# D-17 — Synchroniser les rappels avec le client
+# D-017 — Synchroniser les rappels avec le client
 
 - Date de proposition : 2 janvier 2027
 - Auteur de la proposition : assistant IA, pour revue par Celhaya
